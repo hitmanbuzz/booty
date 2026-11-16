@@ -1,0 +1,5 @@
+server_ip: 127.0.0.1
+server_port: 6969
+
+max_msg_byte: 4096  
+max_msg_len: 2000
