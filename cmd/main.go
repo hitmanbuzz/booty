@@ -5,12 +5,17 @@ import (
 	"booty/db"
 	"booty/internal"
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
+	"net/http"
 	"os"
-	"sync"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/joho/godotenv"
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -24,58 +29,67 @@ func main() {
 		log.Fatal("error reading config yaml file:", err)
 	}
 
-	config, err := internal.LoadConfig(content)
+	cfg, err := internal.LoadConfig(content)
 	if err != nil {
 		log.Fatal("error reading config yaml file:", err)
 	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	a := api.NewApiState(logger, config)
+	// log all key value pair for config
+	internal.LogConfig(cfg, logger)
 
-	d, err := db.NewDatabaseState(logger)
+	// api server instance
+	a := api.NewApiHandler(logger, cfg)
+
+	// database instance
+	d, err := db.NewDatabaseHandler(logger, cfg)
 	if err != nil {
 		logger.Error("error connecting database", "error", err)
 		return
 	}
 
-	server_err := make(chan error, 1)
-	db_err := make(chan error, 1)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	var wg sync.WaitGroup
+	g, gctx := errgroup.WithContext(ctx)
 
 	// api server
-	wg.Go(func() {
-		err := a.Run()
-		if err != nil {
-			server_err <- err
+	g.Go(func() error {
+		if err := a.Run(); err != nil && err != http.ErrServerClosed {
+			return err
 		}
+		return nil
 	})
 
-	wg.Go(func() {
-		ctx, cancel := context.WithCancel(context.Background())
+	// database
+	g.Go(func() error {
+		err := d.Run(gctx)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+
+	// handle context cancel from all goroutines
+	g.Go(func() error {
+		<-gctx.Done()
+
+		logger.Info("server shutting down")
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		err := d.Run(ctx)
-		if err != nil {
-			db_err <- err
+		if err := a.Shutdown(sctx); err != nil {
+			return fmt.Errorf("server forced to shutdown: %w", err)
 		}
+
+		logger.Info("server shutdown gracefully")
+		return nil
 	})
 
-	// handle error through respective error channels
-	wg.Go(func() {
-		for {
-			select {
-			case err := <-server_err:
-				logger.Error("error running api server", "error", err)
-			case err := <-db_err:
-				logger.Error("error connecting to database", "error", err)
-			}
-		}
-	})
-
-	wg.Wait()
-
-	close(server_err)
-	close(db_err)
+	if err := g.Wait(); err != nil {
+		logger.Error("error waiting group", "error", err)
+	} else {
+		logger.Info("all services shutdown gracefully")
+	}
 }

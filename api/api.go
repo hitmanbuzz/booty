@@ -3,52 +3,63 @@ package api
 import (
 	"booty/chat"
 	"booty/internal"
+	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
 
-type apiState struct {
-	engine *gin.Engine
-	route  apiRoute
-	logger *slog.Logger
-	config internal.Config
-	addr   string
+type apiHandler struct {
+	httpServer *http.Server
+	engine     *gin.Engine
+	route      apiRoute
+	logger     *slog.Logger
+	cfg        internal.Config
+	addr       string
 }
 
-func NewApiState(logger *slog.Logger, config internal.Config) *apiState {
+func NewApiHandler(logger *slog.Logger, cfg internal.Config) *apiHandler {
 	// TODO: put a reverse proxy and trust on that ip in the trust-proxy list
 	engine := gin.Default()
-	addr := fmt.Sprintf("%s:%s", config.Server.Ip, config.Server.Port)
+	addr := fmt.Sprintf("%s:%s", cfg.Server.Ip, cfg.Server.Port)
 
-	return &apiState{
-		engine: engine,
+	httpServer := &http.Server{
+		Addr:    addr,
+		Handler: engine.Handler(),
+	}
+
+	return &apiHandler{
+		httpServer: httpServer,
+		engine:     engine,
 		route: apiRoute{
 			logger: logger,
 			chatHandler: &chat.ChatHandler{
 				Clients: []*chat.Client{},
 			},
-			config: config,
+			config: cfg,
 		},
 		logger: logger,
 		addr:   addr,
-		config: config,
+		cfg:    cfg,
 	}
 }
 
-func (as *apiState) logRoutes() {
-	routes := as.engine.Routes()
+func (a *apiHandler) logRoutes() {
+	routes := a.engine.Routes()
 
 	for _, r := range routes {
-		as.logger.Info("route", "method", r.Method, "path", r.Path)
+		a.logger.Info("route", "method", r.Method, "path", r.Path)
 	}
 }
 
-func (as *apiState) Run() error {
-	as.engine.GET("/ws", as.route.websocket)
+func (a *apiHandler) Shutdown(pctx context.Context) error {
+	return a.httpServer.Shutdown(pctx)
+}
 
-	as.logRoutes()
-
-	return as.engine.Run(as.addr)
+func (a *apiHandler) Run() error {
+	a.engine.GET("/ws", a.route.websocket)
+	a.logRoutes()
+	return a.httpServer.ListenAndServe()
 }

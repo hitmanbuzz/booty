@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"log/slog"
+
 	"go.yaml.in/yaml/v4"
 )
 
@@ -15,8 +17,9 @@ type MessageConfig struct {
 }
 
 type DatabaseConfig struct {
-	HealthCheckAttempts uint8 `yaml:"health_check_attempts"`
-	Interval            uint8 `yaml:"interval"`
+	HealthCheckAttempts int `yaml:"health_check_attempts"`
+	Interval            int `yaml:"interval"`
+	IntervalEachAttempt int `yaml:"interval_each_attempt"`
 }
 
 type Config struct {
@@ -33,4 +36,16 @@ func LoadConfig(content []byte) (Config, error) {
 	}
 
 	return config, nil
+}
+
+func LogConfig(cfg Config, logger *slog.Logger) {
+	logger.Info("config server", "ip", cfg.Server.Ip)
+	logger.Info("config server", "port", cfg.Server.Port)
+
+	logger.Info("config database", "health_check_attempts", cfg.Database.HealthCheckAttempts)
+	logger.Info("config database", "interval", cfg.Database.Interval)
+	logger.Info("config database", "interval_each_attempt", cfg.Database.IntervalEachAttempt)
+
+	logger.Info("config message", "max_size", cfg.Message.MaxSize)
+	logger.Info("config message", "max_len", cfg.Message.MaxLen)
 }

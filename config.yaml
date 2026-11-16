@@ -3,9 +3,10 @@ server:
   port: 6969
 
 message:
-  max_byte: 4096
+  max_size: 4096
   max_len: 2000
 
 database:
   health_check_attempts: 3
   interval: 30 # seconds
+  interval_each_attempt: 300 # milliseconds

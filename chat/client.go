@@ -8,7 +8,7 @@ import (
 )
 
 type Client struct {
-	Id   int64
+	Id   int
 	Conn *websocket.Conn
 }
 

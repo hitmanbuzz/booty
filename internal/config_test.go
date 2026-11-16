@@ -14,12 +14,13 @@ func TestConfig(t *testing.T) {
         port: 6969
 
       message:
-        max_size: 4096 # (4kb)
+        max_size: 4096
         max_len: 2000
 
       database:
         health_check_attempts: 3
-        interval: 30 # seconds
+        interval: 30
+        interval_each_attempt: 300
     `
 
 	cfg, err := internal.LoadConfig([]byte(source))
@@ -31,6 +32,7 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, int64(4096), cfg.Message.MaxSize, "max size different")
 	assert.Equal(t, int64(2000), cfg.Message.MaxLen, "max len different")
 
-	assert.Equal(t, uint8(3), cfg.Database.HealthCheckAttempts, "health check attempts different")
-	assert.Equal(t, uint8(30), cfg.Database.Interval, "interval different")
+	assert.Equal(t, 3, cfg.Database.HealthCheckAttempts, "health check attempts different")
+	assert.Equal(t, 30, cfg.Database.Interval, "interval different")
+	assert.Equal(t, 300, cfg.Database.IntervalEachAttempt, "interval each attempt different")
 }
