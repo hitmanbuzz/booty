@@ -40,3 +40,8 @@ func (dbs *databaseState) Run(pctx context.Context) error {
 	dbs.logger.Info("database connected successfully")
 	return nil
 }
+
+func (dbs *databaseState) healthCheck(pctx context.Context) error {
+
+	return nil
+}

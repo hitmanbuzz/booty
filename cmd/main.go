@@ -19,7 +19,12 @@ func main() {
 		log.Fatal("error reading env file:", err)
 	}
 
-	config, err := internal.LoadConfig("config.yaml")
+	content, err := os.ReadFile("config.yaml")
+	if err != nil {
+		log.Fatal("error reading config yaml file:", err)
+	}
+
+	config, err := internal.LoadConfig(content)
 	if err != nil {
 		log.Fatal("error reading config yaml file:", err)
 	}

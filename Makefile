@@ -1,4 +1,4 @@
-.PHONY: build run
+.PHONY: build run test
 
 NAME=booty
 SOURCE=cmd/main.go
@@ -9,3 +9,6 @@ build:
 
 run: build
 	@./${BUILD_DIR}/${NAME}
+
+test:
+	@go test ./internal/

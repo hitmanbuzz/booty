@@ -20,7 +20,7 @@ type apiState struct {
 func NewApiState(logger *slog.Logger, config internal.Config) *apiState {
 	// TODO: put a reverse proxy and trust on that ip in the trust-proxy list
 	engine := gin.Default()
-	addr := fmt.Sprintf("%s:%s", config.ServerIp, config.ServerPort)
+	addr := fmt.Sprintf("%s:%s", config.Server.Ip, config.Server.Port)
 
 	return &apiState{
 		engine: engine,

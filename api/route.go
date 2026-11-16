@@ -26,7 +26,7 @@ func (ar apiRoute) websocket(gc *gin.Context) {
 	defer conn.Close(websocket.StatusInternalError, "websocket handler exit")
 
 	ar.logger.Info("new websocket client", "client", gc.Request.RemoteAddr)
-	conn.SetReadLimit(ar.config.MaxMsgByte)
+	conn.SetReadLimit(ar.config.Message.MaxSize)
 
 	client := &chat.Client{
 		Conn: conn,
@@ -38,7 +38,7 @@ func (ar apiRoute) websocket(gc *gin.Context) {
 	defer cancel()
 
 	for {
-		message, err := client.Read(ctx, int(ar.config.MaxMsgLen))
+		message, err := client.Read(ctx, int(ar.config.Message.MaxLen))
 		if err != nil {
 			if websocket.CloseStatus(err) == websocket.StatusNormalClosure ||
 				websocket.CloseStatus(err) == websocket.StatusGoingAway {
