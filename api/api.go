@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,8 +27,10 @@ func NewApiHandler(logger *slog.Logger, cfg internal.Config) *apiHandler {
 	addr := fmt.Sprintf("%s:%s", cfg.Server.Ip, cfg.Server.Port)
 
 	httpServer := &http.Server{
-		Addr:    addr,
-		Handler: engine.Handler(),
+		Addr:         addr,
+		Handler:      engine.Handler(),
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 30 * time.Second,
 	}
 
 	return &apiHandler{
