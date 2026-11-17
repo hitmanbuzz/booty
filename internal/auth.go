@@ -1,7 +1,8 @@
 package internal
 
 import (
-	"strconv"
+	"log/slog"
+	"net/http"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -39,17 +40,29 @@ func HandleAuthInput(cfg *Config, username, password string) bool {
 }
 
 // this set the `cookie` as well the `session`
-func SetUserCookie(gctx *gin.Context, userID int64, cfg *Config) {
-	gctx.SetCookie(
-		cfg.Cookie.UserIdKey,
-		strconv.FormatInt(userID, 10),
-		cfg.Cookie.Age,
-		"/",
-		cfg.Cookie.Domain,
-		cfg.Cookie.Secure,
-		true,
-	)
+func SetUserCookie(gctx *gin.Context, userID int64, cfg *Config, logger *slog.Logger) error {
 	session := sessions.Default(gctx)
 	session.Set(cfg.Cookie.UserIdKey, userID)
-	session.Save()
+	err := session.Save()
+	if err != nil {
+		return err
+	}
+
+	logger.Info("session cookie set", "user_id", userID)
+	return nil
+}
+
+func AuthMiddleware(cfg *Config) gin.HandlerFunc {
+	return func(gctx *gin.Context) {
+		s := sessions.Default(gctx)
+		userId := s.Get(cfg.Cookie.UserIdKey)
+		if userId == nil {
+			gctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"error": "not logged in",
+			})
+			return
+		}
+
+		gctx.Next()
+	}
 }

@@ -11,7 +11,6 @@ import (
 	"net/http"
 
 	"github.com/coder/websocket"
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 )
@@ -23,6 +22,7 @@ type apiRoute struct {
 	d           *db.DatabaseHandler
 }
 
+// `/ws` route
 func (ar *apiRoute) websocket(gctx *gin.Context) {
 	conn, err := websocket.Accept(gctx.Writer, gctx.Request, nil)
 	if err != nil {
@@ -70,13 +70,13 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 	}
 }
 
-// use it on `/register` route
+// `/register` route
 func (ar *apiRoute) register(gctx *gin.Context) {
 	username := gctx.PostForm("username")
 	password := gctx.PostForm("password")
 
-	result := internal.HandleAuthInput(ar.config, username, password)
-	if !result {
+	valid := internal.HandleAuthInput(ar.config, username, password)
+	if !valid {
 		ar.logger.Error("auth input length", "username length", len(username), "password length", len(password))
 		gctx.JSON(http.StatusUnprocessableEntity, gin.H{
 			"error":    "username or password length requirement not met",
@@ -112,22 +112,74 @@ func (ar *apiRoute) register(gctx *gin.Context) {
 		}
 	}
 
-	internal.SetUserCookie(gctx, userID, ar.config)
-	ar.logger.Info("user created", "username", username, "user_id", userID)
-	gctx.JSON(http.StatusOK, gin.H{
-		"status": "user created",
-	})
-}
-
-func (ar *apiRoute) auth(gctx *gin.Context) {
-	s := sessions.Default(gctx)
-	userId := s.Get("userID")
-	if userId == nil {
-		gctx.JSON(http.StatusUnauthorized, gin.H{
-			"error": "not logged in",
+	err = internal.SetUserCookie(gctx, userID, ar.config, ar.logger)
+	if err != nil {
+		ar.logger.Error("error saving cookie", "user_id", userID, "username", username, "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to set cookie due to internal server error",
 		})
 		return
 	}
 
-	gctx.Next()
+	ar.logger.Info("user created", "username", username, "user_id", userID)
+	gctx.JSON(http.StatusOK, gin.H{
+		"status": "register successful",
+	})
+}
+
+// `/login` route
+func (ar *apiRoute) login(gctx *gin.Context) {
+	username := gctx.PostForm("username")
+	password := gctx.PostForm("password")
+
+	valid := internal.HandleAuthInput(ar.config, username, password)
+	if !valid {
+		ar.logger.Error("auth input length", "username length", len(username), "password length", len(password))
+		gctx.JSON(http.StatusUnprocessableEntity, gin.H{
+			"error":    "username or password length requirement not met",
+			"username": fmt.Sprintf("atleast %d and max %d", ar.config.Auth.MinUserLen, ar.config.Auth.MaxUserLen),
+			"password": fmt.Sprintf("atleast %d and max %d", ar.config.Auth.MinPassLen, ar.config.Auth.MaxPassLen),
+		})
+		return
+	}
+
+	user, err := ar.d.GetUser(gctx.Request.Context(), username)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			ar.logger.Error("user not found", "username", username)
+			gctx.JSON(http.StatusNotFound, gin.H{
+				"error": "user with the provided username not found",
+			})
+			return
+		} else {
+			ar.logger.Error("failed to get user", "username", username, "error", err)
+			gctx.JSON(http.StatusInternalServerError, gin.H{
+				"error": "failed to login due to internal server error",
+			})
+			return
+		}
+	}
+
+	result := internal.ComparePass(password, user.Password)
+	if !result {
+		ar.logger.Error("wrong password", "username", username, "password", password)
+		gctx.JSON(http.StatusUnauthorized, gin.H{
+			"error": "wrong password",
+		})
+		return
+	}
+
+	err = internal.SetUserCookie(gctx, user.Id, ar.config, ar.logger)
+	if err != nil {
+		ar.logger.Error("error saving cookie", "user_id", user.Id, "username", username, "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to set cookie due to internal server error",
+		})
+		return
+	}
+
+	ar.logger.Info("user logged in", "username", username)
+	gctx.JSON(http.StatusOK, gin.H{
+		"status": "login successful",
+	})
 }

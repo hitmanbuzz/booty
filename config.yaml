@@ -14,7 +14,7 @@ auth:
 cookie:
   user_id_key: userID
   age: 2592000 # seconds
-  domain: localhost
+  domain: ""
   secure: false # development
 
 message:

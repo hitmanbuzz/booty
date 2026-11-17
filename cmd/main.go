@@ -47,7 +47,11 @@ func main() {
 	}
 
 	// api server instance
-	a := api.NewApiHandler(logger, &cfg, d)
+	a, err := api.NewApiHandler(logger, &cfg, d)
+	if err != nil {
+		logger.Error("error initializing api server instance", "error", err)
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

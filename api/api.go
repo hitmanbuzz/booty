@@ -5,6 +5,7 @@ import (
 	"booty/db"
 	"booty/internal"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -25,9 +26,17 @@ type apiHandler struct {
 	addr       string
 }
 
-func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHandler) *apiHandler {
-	authKey := []byte(os.Getenv("SESSION_AUTH_KEY"))
-	encryptKey := []byte(os.Getenv("SESSION_ENCRYPT_KEY"))
+func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHandler) (*apiHandler, error) {
+	authKey, err := base64.StdEncoding.DecodeString(os.Getenv("SESSION_AUTH_KEY"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid session auth key: %v", err)
+	}
+
+	encryptKey, err := base64.StdEncoding.DecodeString(os.Getenv("SESSION_ENCRYPT_KEY"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid session encrypt key: %v", err)
+	}
+
 	store := cookie.NewStore(authKey, encryptKey)
 	store.Options(sessions.Options{
 		Path:     "/",
@@ -64,7 +73,7 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHand
 		logger: logger,
 		addr:   addr,
 		cfg:    cfg,
-	}
+	}, nil
 }
 
 func (a *apiHandler) logRoutes() {
@@ -81,7 +90,15 @@ func (a *apiHandler) Shutdown(pctx context.Context) error {
 
 func (a *apiHandler) Run() error {
 	a.engine.POST("/register", a.route.register)
-	a.engine.GET("/ws", a.route.websocket)
+	a.engine.POST("/login", a.route.login)
+
+	// `auth` require routes
+	auth := a.engine.Group("/")
+	auth.Use(internal.AuthMiddleware(a.cfg))
+	{
+		auth.GET("/ws", a.route.websocket)
+	}
+
 	a.logRoutes()
 	return a.httpServer.ListenAndServe()
 }

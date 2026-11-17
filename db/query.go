@@ -1,6 +1,7 @@
 package db
 
 import (
+	"booty/internal"
 	"context"
 	"time"
 )
@@ -22,4 +23,27 @@ func (d *DatabaseHandler) InsertUser(pctx context.Context, username, password st
 	var userID int64 = -1
 	err := d.pool.QueryRow(ctx, query, username, password).Scan(&userID)
 	return userID, err
+}
+
+// return `password` and error
+//
+// `password` is the hash version stored in the database
+func (d *DatabaseHandler) GetUser(pctx context.Context, username string) (internal.DbUser, error) {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT * FROM users
+		WHERE name = $1
+	`
+
+	var user internal.DbUser
+	err := d.pool.QueryRow(ctx, query, username).Scan(
+		&user.Id,
+		&user.Name,
+		&user.Password,
+		&user.CreatedAt,
+	)
+
+	return user, err
 }
