@@ -39,15 +39,15 @@ func main() {
 	// log all key value pair for config
 	internal.LogConfig(cfg, logger)
 
-	// api server instance
-	a := api.NewApiHandler(logger, &cfg)
-
 	// database instance
 	d, err := db.NewDatabaseHandler(logger, cfg)
 	if err != nil {
 		logger.Error("error connecting database", "error", err)
 		return
 	}
+
+	// api server instance
+	a := api.NewApiHandler(logger, &cfg, d)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -11,6 +11,20 @@ type ServerConfig struct {
 	Port string `yaml:"port"`
 }
 
+type AuthConfig struct {
+	MinUserLen int `yaml:"min_user_len"`
+	MaxUserLen int `yaml:"max_user_len"`
+	MinPassLen int `yaml:"min_pass_len"`
+	MaxPassLen int `yaml:"max_pass_len"`
+}
+
+type CookieConfig struct {
+	UserIdKey string `yaml:"user_id_key"`
+	Domain    string `yaml:"domain"`
+	Age       int    `yaml:"age"`
+	Secure    bool   `yaml:"secure"`
+}
+
 type MessageConfig struct {
 	MaxSize int64 `yaml:"max_size"`
 	MaxLen  int64 `yaml:"max_len"`
@@ -24,6 +38,8 @@ type DatabaseConfig struct {
 
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
+	Auth     AuthConfig     `yaml:"auth"`
+	Cookie   CookieConfig   `yaml:"cookie"`
 	Message  MessageConfig  `yaml:"message"`
 	Database DatabaseConfig `yaml:"database"`
 }

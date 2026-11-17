@@ -2,6 +2,21 @@ server:
   ip: 127.0.0.1
   port: 6969
 
+auth:
+  # username
+  min_user_len: 4
+  max_user_len: 18
+
+  # password
+  min_pass_len: 8
+  max_pass_len: 24
+
+cookie:
+  user_id_key: userID
+  age: 2592000 # seconds
+  domain: localhost
+  secure: false # development
+
 message:
   max_size: 4096
   max_len: 2000

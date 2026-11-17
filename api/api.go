@@ -2,13 +2,17 @@ package api
 
 import (
 	"booty/chat"
+	"booty/db"
 	"booty/internal"
 	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 )
 
@@ -21,9 +25,22 @@ type apiHandler struct {
 	addr       string
 }
 
-func NewApiHandler(logger *slog.Logger, cfg *internal.Config) *apiHandler {
+func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHandler) *apiHandler {
+	authKey := []byte(os.Getenv("SESSION_AUTH_KEY"))
+	encryptKey := []byte(os.Getenv("SESSION_ENCRYPT_KEY"))
+	store := cookie.NewStore(authKey, encryptKey)
+	store.Options(sessions.Options{
+		Path:     "/",
+		Domain:   cfg.Cookie.Domain,
+		MaxAge:   cfg.Cookie.Age,
+		Secure:   cfg.Cookie.Secure,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+
 	// TODO: put a reverse proxy and trust on that ip in the trust-proxy list
 	engine := gin.Default()
+	engine.Use(sessions.Sessions("booty_session", store))
 	addr := fmt.Sprintf("%s:%s", cfg.Server.Ip, cfg.Server.Port)
 
 	httpServer := &http.Server{
@@ -42,6 +59,7 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config) *apiHandler {
 				Clients: make(map[int64]*chat.Client),
 			},
 			config: cfg,
+			d:      d,
 		},
 		logger: logger,
 		addr:   addr,
@@ -62,6 +80,7 @@ func (a *apiHandler) Shutdown(pctx context.Context) error {
 }
 
 func (a *apiHandler) Run() error {
+	a.engine.POST("/register", a.route.register)
 	a.engine.GET("/ws", a.route.websocket)
 	a.logRoutes()
 	return a.httpServer.ListenAndServe()

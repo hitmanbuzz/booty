@@ -11,20 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type databaseHandler struct {
+type DatabaseHandler struct {
 	dbUrl  string
 	pool   *pgxpool.Pool
 	cfg    internal.Config
 	logger *slog.Logger
 }
 
-func NewDatabaseHandler(logger *slog.Logger, cfg internal.Config) (*databaseHandler, error) {
+func NewDatabaseHandler(logger *slog.Logger, cfg internal.Config) (*DatabaseHandler, error) {
 	dbname := os.Getenv("DB_NAME")
 	dbuser := os.Getenv("DB_USER")
 	dbpass := os.Getenv("DB_PASS")
 	dbUrl := fmt.Sprintf("postgresql://%s:%s@localhost:5432/%s", dbuser, dbpass, dbname)
 
-	return &databaseHandler{
+	return &DatabaseHandler{
 		pool:   nil,
 		logger: logger,
 		dbUrl:  dbUrl,
@@ -32,7 +32,7 @@ func NewDatabaseHandler(logger *slog.Logger, cfg internal.Config) (*databaseHand
 	}, nil
 }
 
-func (d *databaseHandler) Run(pctx context.Context) error {
+func (d *DatabaseHandler) Run(pctx context.Context) error {
 	if d.pool == nil {
 		pool, err := pgxpool.New(pctx, d.dbUrl)
 		if err != nil {
@@ -41,10 +41,17 @@ func (d *databaseHandler) Run(pctx context.Context) error {
 		d.pool = pool
 	}
 
-	d.logger.Info("database connected successfully")
-
 	ticker := time.NewTicker(time.Duration(d.cfg.Database.Interval) * time.Second)
 	defer ticker.Stop()
+
+	// fuck since ticker need to wait for the duration to elapsed before it send signal to `ticker.C`
+	// do the health check first before the ticker start
+	if err := d.healthCheck(pctx); err != nil {
+		return fmt.Errorf("database health check failed after %d attempts: %w", d.cfg.Database.HealthCheckAttempts, err)
+	}
+
+	d.logger.Info("database ping successful")
+	d.logger.Info("database connection", "status", "success")
 
 	for {
 		select {
@@ -68,29 +75,35 @@ func (d *databaseHandler) Run(pctx context.Context) error {
 		case <-ticker.C:
 			if err := d.healthCheck(pctx); err != nil {
 				return fmt.Errorf("database health check failed after %d attempts: %w", d.cfg.Database.HealthCheckAttempts, err)
+			} else {
+				d.logger.Info("database ping successful")
 			}
-			d.logger.Info("database ping successful")
 		}
 	}
 }
 
-func (d *databaseHandler) healthCheck(pctx context.Context) error {
+func (d *DatabaseHandler) healthCheck(pctx context.Context) error {
 	d.logger.Info("starting database health check")
 
-	for i := 1; i <= d.cfg.Database.HealthCheckAttempts; i++ {
+	attempts := 1
+
+	for {
+		if attempts > d.cfg.Database.HealthCheckAttempts {
+			return fmt.Errorf("failed to connect to database")
+		}
+
 		err := d.pool.Ping(pctx)
 		if err == nil {
 			return nil
 		}
 
-		d.logger.Warn("database ping failed", "attempt", i, "error", err)
+		d.logger.Warn("database ping failed", "attempts", attempts, "error", err)
 
 		select {
 		case <-pctx.Done():
 			return pctx.Err()
 		case <-time.After(time.Duration(d.cfg.Database.IntervalEachAttempt) * time.Millisecond):
+			attempts++
 		}
 	}
-
-	return nil
 }
