@@ -1,1 +1,2 @@
 - Generate session auth and encrpyt key: `openssl rand -base64 32`
+- Generate random usernames and passwords: `python gen.py`
