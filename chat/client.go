@@ -8,7 +8,7 @@ import (
 )
 
 type Client struct {
-	Id   int
+	Id   int64
 	Conn *websocket.Conn
 }
 
@@ -28,6 +28,8 @@ func (c *Client) Read(pctx context.Context, maxMsgLen int) (Message, error) {
 	if len(text) > maxMsgLen {
 		return nil, fmt.Errorf("chat max allowed character length reached: %d", len(text))
 	}
+
+	// TODO: accept structured json request from the client
 
 	return MessageText{
 		Data: data,

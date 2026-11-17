@@ -15,13 +15,13 @@ import (
 type apiHandler struct {
 	httpServer *http.Server
 	engine     *gin.Engine
-	route      apiRoute
+	route      *apiRoute
 	logger     *slog.Logger
-	cfg        internal.Config
+	cfg        *internal.Config
 	addr       string
 }
 
-func NewApiHandler(logger *slog.Logger, cfg internal.Config) *apiHandler {
+func NewApiHandler(logger *slog.Logger, cfg *internal.Config) *apiHandler {
 	// TODO: put a reverse proxy and trust on that ip in the trust-proxy list
 	engine := gin.Default()
 	addr := fmt.Sprintf("%s:%s", cfg.Server.Ip, cfg.Server.Port)
@@ -36,10 +36,10 @@ func NewApiHandler(logger *slog.Logger, cfg internal.Config) *apiHandler {
 	return &apiHandler{
 		httpServer: httpServer,
 		engine:     engine,
-		route: apiRoute{
+		route: &apiRoute{
 			logger: logger,
 			chatHandler: &chat.ChatHandler{
-				Clients: []*chat.Client{},
+				Clients: make(map[int64]*chat.Client),
 			},
 			config: cfg,
 		},

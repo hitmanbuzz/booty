@@ -40,7 +40,7 @@ func main() {
 	internal.LogConfig(cfg, logger)
 
 	// api server instance
-	a := api.NewApiHandler(logger, cfg)
+	a := api.NewApiHandler(logger, &cfg)
 
 	// database instance
 	d, err := db.NewDatabaseHandler(logger, cfg)
