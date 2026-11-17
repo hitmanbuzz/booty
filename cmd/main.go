@@ -52,6 +52,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// TODO: don't exit the program if database connection fail
+	// retry it every set of seconds in background
+	// give error if `api` service try to access database when it is not connected
 	g, gctx := errgroup.WithContext(ctx)
 
 	// api server
