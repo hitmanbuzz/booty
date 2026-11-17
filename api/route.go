@@ -148,7 +148,7 @@ func (ar *apiRoute) login(gctx *gin.Context) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			ar.logger.Error("user not found", "username", username)
 			gctx.JSON(http.StatusNotFound, gin.H{
-				"error": "user with the provided username not found",
+				"error": "wrong username or password",
 			})
 			return
 		} else {
@@ -164,7 +164,7 @@ func (ar *apiRoute) login(gctx *gin.Context) {
 	if !result {
 		ar.logger.Error("wrong password", "username", username, "password", password)
 		gctx.JSON(http.StatusUnauthorized, gin.H{
-			"error": "wrong password",
+			"error": "wrong username or password",
 		})
 		return
 	}
