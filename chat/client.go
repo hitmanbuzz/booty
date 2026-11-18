@@ -2,7 +2,9 @@ package chat
 
 import (
 	"booty/internal"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 
@@ -12,6 +14,7 @@ import (
 )
 
 type Client struct {
+	// `userID`
 	Id        int64
 	Conn      *websocket.Conn
 	Msg       Message
@@ -47,19 +50,23 @@ func (c *Client) Read(pctx context.Context, maxMsgLen int) (Message, error) {
 	ctx, cancel := context.WithCancel(pctx)
 	defer cancel()
 
+	var message Message
+
+	// TODO: only allow text message type
 	_, data, err := c.Conn.Read(ctx)
 	if err != nil {
-		return nil, err
+		return message, err
 	}
 
-	text := []rune(string(data))
+	err = json.NewDecoder(bytes.NewReader(data)).Decode(&message)
+	if err != nil {
+		return message, err
+	}
+
+	text := []rune(string(message.Msg))
 	if len(text) > maxMsgLen {
-		return nil, fmt.Errorf("chat max allowed character length reached: %d", len(text))
+		return message, fmt.Errorf("chat max allowed character length reached: %d", len(text))
 	}
 
-	// TODO: accept structured json request from the client
-
-	return MessageText{
-		Data: data,
-	}, nil
+	return message, nil
 }

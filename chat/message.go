@@ -3,27 +3,15 @@ package chat
 import (
 	"context"
 	"log/slog"
-	"os"
 
 	"github.com/coder/websocket"
 )
 
-type Message interface {
-	message()
+type Message struct {
+	Msg        string `json:"message"`
+	TargetType string `json:"target_type"`
+	TargetId   int64  `json:"target_id"`
 }
-
-type MessageText struct {
-	Data []byte
-}
-
-func (mt MessageText) message() {}
-
-type MessageFile struct {
-	Metadata os.FileInfo
-	Data     []byte
-}
-
-func (mt MessageFile) message() {}
 
 type MessageHandler struct {
 	message Message
@@ -41,15 +29,9 @@ func NewMessageHandler(client *Client, m Message, logger *slog.Logger) *MessageH
 
 // send msg to client
 func (m *MessageHandler) SendMsg(pctx context.Context) error {
-	switch msg := m.message.(type) {
-	case MessageText:
-		err := m.client.Conn.Write(pctx, websocket.MessageText, msg.Data)
-		if err != nil {
-			return err
-		}
-	default:
-		m.logger.Warn("invalid message type", "userID", m.client.Id, "message", msg)
-		return nil
+	err := m.client.Conn.Write(pctx, websocket.MessageText, []byte(m.message.Msg))
+	if err != nil {
+		return err
 	}
 
 	return nil

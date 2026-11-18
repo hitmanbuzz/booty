@@ -28,22 +28,17 @@ func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler) *ChatHandler {
 }
 
 func (ch *ChatHandler) Handle(pctx context.Context, userID int64, msg Message) error {
-	switch m := msg.(type) {
-	case MessageText:
-		ch.logger.Info("message received", "message", m.Data)
-		msgID, err := ch.d.InsertMessage(pctx, userID, string(m.Data))
-		if err != nil {
-			return fmt.Errorf("failed to insert message: %v", err)
-		}
+	ch.logger.Info("message received", "message", msg.Msg)
+	msgID, err := ch.d.InsertMessage(pctx, userID, msg.Msg)
+	if err != nil {
+		return fmt.Errorf("failed to insert message: %v", err)
+	}
 
-		ch.logger.Info("message inserted", "message_id", msgID)
+	ch.logger.Info("message inserted", "message_id", msgID)
 
-		err = ch.broadcast(pctx, userID, msgID, m)
-		if err != nil {
-			return err
-		}
-	default:
-		ch.logger.Error("unexpected message type", "type", fmt.Sprintf("%T", msg))
+	err = ch.broadcast(pctx, userID, msgID, msg)
+	if err != nil {
+		return err
 	}
 
 	return nil
