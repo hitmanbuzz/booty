@@ -63,12 +63,10 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHand
 		httpServer: httpServer,
 		engine:     engine,
 		route: &apiRoute{
-			logger: logger,
-			chatHandler: &chat.ChatHandler{
-				Clients: make(map[int64]*chat.Client),
-			},
-			config: cfg,
-			d:      d,
+			logger:      logger,
+			chatHandler: chat.NewChatHandler(logger),
+			config:      cfg,
+			d:           d,
 		},
 		logger: logger,
 		addr:   addr,

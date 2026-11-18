@@ -63,6 +63,13 @@ func AuthMiddleware(cfg *Config) gin.HandlerFunc {
 			return
 		}
 
+		if _, ok := userId.(int64); !ok {
+			gctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"error": "invalid cookie value",
+			})
+			return
+		}
+
 		gctx.Next()
 	}
 }

@@ -35,20 +35,37 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 
 	defer conn.Close(websocket.StatusInternalError, "websocket handler exit")
 
-	ar.logger.Info(
-		"new websocket client",
-		"client", gctx.Request.RemoteAddr,
-	)
-
 	conn.SetReadLimit(ar.config.Message.MaxSize)
 
-	c := ar.chatHandler.Subscribe(conn, 1)
+	client := chat.Client{
+		Id:   -1,
+		Conn: conn,
+	}
+
+	err = client.SetUserId(gctx, ar.config)
+	if err != nil {
+		ar.logger.Error("error get userID", "error", err)
+		gctx.JSON(http.StatusUnauthorized, gin.H{
+			"error": "invalid session cookie",
+		})
+		return
+	}
+
+	if client.Id == -1 {
+		ar.logger.Error("invalid userID", "userID", client.Id)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to connect to websocket due to internal server error",
+		})
+		return
+	}
+
+	ar.chatHandler.Subscribe(conn, &client)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	for {
-		message, err := c.Read(ctx, int(ar.config.Message.MaxLen))
+		message, err := client.Read(ctx, int(ar.config.Message.MaxLen))
 		if err != nil {
 			if websocket.CloseStatus(err) == websocket.StatusNormalClosure ||
 				websocket.CloseStatus(err) == websocket.StatusGoingAway {
@@ -62,11 +79,17 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 					"error", err,
 				)
 			}
+
+			ar.chatHandler.Unsubscribe(&client)
 			return
 		}
 
-		msgHandler := chat.NewMessage(message, ar.logger)
-		msgHandler.HandleMsg()
+		// TODO: store the message in database before broadcasting
+		err = ar.chatHandler.Broadcast(ctx, client.Id, message)
+		if err != nil {
+			ar.logger.Error("error broadcasting message", "error", err)
+			// TODO: remove failed clients
+		}
 	}
 }
 
