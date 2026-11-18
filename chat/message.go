@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
 
@@ -44,7 +43,6 @@ func NewMessageHandler(client *Client, m Message, logger *slog.Logger) *MessageH
 func (m *MessageHandler) SendMsg(pctx context.Context) error {
 	switch msg := m.message.(type) {
 	case MessageText:
-		m.logger.Info("message received", "message", msg.Data)
 		err := m.client.Conn.Write(pctx, websocket.MessageText, msg.Data)
 		if err != nil {
 			return err
@@ -55,13 +53,4 @@ func (m *MessageHandler) SendMsg(pctx context.Context) error {
 	}
 
 	return nil
-}
-
-func (m *MessageHandler) HandleMsg() {
-	switch msg := m.message.(type) {
-	case MessageText:
-		m.logger.Info("message received", "message", msg.Data)
-	default:
-		m.logger.Error("unexpected message type", "type", fmt.Sprintf("%T", msg))
-	}
 }

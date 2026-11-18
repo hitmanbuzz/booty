@@ -84,11 +84,9 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 			return
 		}
 
-		// TODO: store the message in database before broadcasting
-		err = ar.chatHandler.Broadcast(ctx, client.Id, message)
+		err = ar.chatHandler.Handle(ctx, client.Id, message)
 		if err != nil {
-			ar.logger.Error("error broadcasting message", "error", err)
-			// TODO: remove failed clients
+			ar.logger.Error("error handling message", "error", err)
 		}
 	}
 }

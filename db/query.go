@@ -47,3 +47,19 @@ func (d *DatabaseHandler) GetUser(pctx context.Context, username string) (intern
 
 	return user, err
 }
+
+// return `message id` and error
+func (d *DatabaseHandler) InsertMessage(pctx context.Context, userID int64, message string) (int64, error) {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		INSERT INTO messages (user_id, data)
+		VALUES ($1, $2)
+		RETURNING id
+	`
+
+	var messageID int64
+	err := d.pool.QueryRow(ctx, query, userID, message).Scan(&messageID)
+	return messageID, err
+}

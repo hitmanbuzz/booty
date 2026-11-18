@@ -64,7 +64,7 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHand
 		engine:     engine,
 		route: &apiRoute{
 			logger:      logger,
-			chatHandler: chat.NewChatHandler(logger),
+			chatHandler: chat.NewChatHandler(logger, d),
 			config:      cfg,
 			d:           d,
 		},
