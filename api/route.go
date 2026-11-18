@@ -37,7 +37,7 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 
 	conn.SetReadLimit(ar.config.Message.MaxSize)
 
-	client := chat.Client{
+	client := &chat.Client{
 		Id:   -1,
 		Conn: conn,
 	}
@@ -59,7 +59,7 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 		return
 	}
 
-	ar.chatHandler.Subscribe(conn, &client)
+	ar.chatHandler.Subscribe(conn, client)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -80,7 +80,7 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 				)
 			}
 
-			ar.chatHandler.Unsubscribe(&client)
+			ar.chatHandler.Unsubscribe(client)
 			return
 		}
 
