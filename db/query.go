@@ -143,32 +143,33 @@ func (d *DatabaseHandler) QueryDirectMessage(pctx context.Context, user1ID, user
 		VALUES ($1, $2)
 	`
 
-	// insert `user1` to `conversation_members`
-	_, err = tx.Exec(ctx, query, dmID, user1ID)
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-		if pgErr.Code == "23505" {
-			return dmID, nil
+	batch := &pgx.Batch{}
+	batch.Queue(query, dmID, user1ID)
+	batch.Queue(query, dmID, user2ID)
+
+	br := tx.SendBatch(ctx, batch)
+	defer br.Close()
+
+	for i := 0; i < batch.Len(); i++ {
+		_, err := br.Exec()
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
+			if pgErr.Code == "23505" {
+				return dmID, nil
+			} else {
+				return -1, err
+			}
+		}
+
+		if err != nil {
+			return -1, err
 		}
 	}
 
-	if err != nil {
+	if err := br.Close(); err != nil {
 		return -1, err
 	}
 
 	d.logger.Info("user insert to conversation_member", "userID", user1ID, "convID", dmID)
-
-	// insert `user2` to `conversation_members`
-	_, err = tx.Exec(ctx, query, dmID, user2ID)
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
-		if pgErr.Code == "23505" {
-			return dmID, nil
-		}
-	}
-
-	if err != nil {
-		return -1, err
-	}
-
 	d.logger.Info("user insert to conversation_member", "userID", user2ID, "convID", dmID)
 
 	err = tx.Commit(ctx)
@@ -221,6 +222,25 @@ func (d *DatabaseHandler) GetUserById(pctx context.Context, userID int64) (inter
 	)
 
 	return user, err
+}
+
+func (d *DatabaseHandler) UserExist(pctx context.Context, userID int64) (bool, error) {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM users WHERE id = $1
+		)
+	`
+
+	var exist bool
+	err := d.pool.QueryRow(ctx, query, userID).Scan(&exist)
+	if err != nil {
+		return false, err
+	}
+
+	return exist, nil
 }
 
 // return (`message id`, `createdAt`, `error`)

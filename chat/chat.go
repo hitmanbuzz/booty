@@ -66,8 +66,24 @@ func (ch *ChatHandler) handleTargetType(pctx context.Context, msg internal.Reque
 }
 
 func (ch *ChatHandler) handle_direct_msg(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
-	// FIX: handle if senderID and TargetID exist before putting them both part of conversations
-	// which will fail since it use users id as the foreign key (will give error since it doesn't exist)
+	exist, err := ch.d.UserExist(pctx, senderID)
+	if err != nil {
+		return -1, err
+	}
+
+	if !exist {
+		return -1, fmt.Errorf("sender user does not exist: %d", senderID)
+	}
+
+	exist, err = ch.d.UserExist(pctx, msg.TargetId)
+	if err != nil {
+		return -1, err
+	}
+
+	if !exist {
+		return -1, fmt.Errorf("target user does not exist: %d", msg.TargetId)
+	}
+
 	convID, err := ch.d.QueryDirectMessage(pctx, senderID, msg.TargetId)
 	if err != nil {
 		return -1, err
