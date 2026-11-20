@@ -2,6 +2,7 @@ package main
 
 import (
 	"booty/api"
+	"booty/cache"
 	"booty/db"
 	"booty/internal"
 	"context"
@@ -40,14 +41,17 @@ func main() {
 	internal.LogConfig(cfg, logger)
 
 	// database instance
-	d, err := db.NewDatabaseHandler(logger, cfg)
+	d, err := db.NewDatabaseHandler(logger, &cfg)
 	if err != nil {
 		logger.Error("error connecting database", "error", err)
 		return
 	}
 
+	// redis instance
+	r := cache.NewRedisCache(logger, &cfg)
+
 	// api server instance
-	a, err := api.NewApiHandler(logger, &cfg, d)
+	a, err := api.NewApiHandler(logger, &cfg, d, r)
 	if err != nil {
 		logger.Error("error initializing api server instance", "error", err)
 		return
@@ -72,6 +76,14 @@ func main() {
 	// database
 	g.Go(func() error {
 		err := d.Run(gctx)
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+
+	g.Go(func() error {
+		err := r.Run(gctx)
 		if err != nil {
 			return err
 		}

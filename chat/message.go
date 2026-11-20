@@ -1,35 +1,30 @@
 package chat
 
 import (
+	"booty/internal"
 	"context"
 	"log/slog"
 
 	"github.com/coder/websocket"
 )
 
-type Message struct {
-	Msg        string `json:"message"`
-	TargetType string `json:"target_type"`
-	TargetId   int64  `json:"target_id"`
-}
-
 type MessageHandler struct {
-	message Message
+	message internal.RequestMsg
 	logger  *slog.Logger
-	client  *Client
+	target  *Client
 }
 
-func NewMessageHandler(client *Client, m Message, logger *slog.Logger) *MessageHandler {
+func NewMessageHandler(targetClient *Client, m internal.RequestMsg, logger *slog.Logger) *MessageHandler {
 	return &MessageHandler{
 		message: m,
 		logger:  logger,
-		client:  client,
+		target:  targetClient,
 	}
 }
 
 // send msg to client
 func (m *MessageHandler) SendMsg(pctx context.Context) error {
-	err := m.client.Conn.Write(pctx, websocket.MessageText, []byte(m.message.Msg))
+	err := m.target.Conn.Write(pctx, websocket.MessageText, []byte(m.message.Message))
 	if err != nil {
 		return err
 	}

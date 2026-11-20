@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
@@ -65,7 +66,7 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 	defer cancel()
 
 	for {
-		message, err := client.Read(ctx, int(ar.config.Message.MaxLen))
+		_, _, err := conn.Read(ctx)
 		if err != nil {
 			if websocket.CloseStatus(err) == websocket.StatusNormalClosure ||
 				websocket.CloseStatus(err) == websocket.StatusGoingAway {
@@ -79,17 +80,55 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 					"error", err,
 				)
 			}
-
 			ar.chatHandler.Unsubscribe(client)
-			return
-		}
-
-		err = ar.chatHandler.Handle(ctx, client.Id, message)
-		if err != nil {
-			ar.logger.Error("error handling message", "error", err)
 		}
 	}
 }
+
+// `/send-msg` route
+func (ar *apiRoute) message(gctx *gin.Context) {
+	var body internal.RequestMsg
+
+	err := gctx.ShouldBindJSON(&body)
+	if err != nil {
+		ar.logger.Error("invalid request body", "where", "send_msg", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
+	}
+
+	if body.TargetId < 0 || len(body.TargetType) == 0 {
+		ar.logger.Error("invalid target id", "targetId", body.TargetId)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
+	}
+
+	_, senderID, err := internal.GetUserFromCookie(gctx, ar.config)
+	if err != nil {
+		ar.logger.Error("error getting user data from cookie", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request data",
+		})
+		return
+	}
+
+	// NOTE: handle the target_type on `chat` handler part
+	err = ar.chatHandler.Handle(gctx.Request.Context(), body, senderID)
+	if err != nil {
+		ar.logger.Error("error sending message", "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to send message due to internal server error",
+		})
+		return
+	}
+
+	ar.logger.Info("message request", "target_type", body.TargetType, "target_id", body.TargetId, "message_len", len(body.Message))
+}
+
+func (ar *apiRoute) join_group(gctx *gin.Context) {}
 
 // `/register` route
 func (ar *apiRoute) register(gctx *gin.Context) {
@@ -133,7 +172,7 @@ func (ar *apiRoute) register(gctx *gin.Context) {
 		}
 	}
 
-	err = internal.SetUserCookie(gctx, userID, ar.config, ar.logger)
+	err = internal.SetUserCookie(gctx, userID, username, ar.config, ar.logger)
 	if err != nil {
 		ar.logger.Error("error saving cookie", "user_id", userID, "username", username, "error", err)
 		gctx.JSON(http.StatusInternalServerError, gin.H{
@@ -164,7 +203,7 @@ func (ar *apiRoute) login(gctx *gin.Context) {
 		return
 	}
 
-	user, err := ar.d.GetUser(gctx.Request.Context(), username)
+	user, err := ar.d.GetUserByName(gctx.Request.Context(), strings.TrimSpace(username))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			ar.logger.Error("user not found", "username", username)
@@ -190,9 +229,9 @@ func (ar *apiRoute) login(gctx *gin.Context) {
 		return
 	}
 
-	err = internal.SetUserCookie(gctx, user.Id, ar.config, ar.logger)
+	err = internal.SetUserCookie(gctx, user.UserId, username, ar.config, ar.logger)
 	if err != nil {
-		ar.logger.Error("error saving cookie", "user_id", user.Id, "username", username, "error", err)
+		ar.logger.Error("error saving cookie", "user_id", user.UserId, "username", username, "error", err)
 		gctx.JSON(http.StatusInternalServerError, gin.H{
 			"error": "failed to set cookie due to internal server error",
 		})

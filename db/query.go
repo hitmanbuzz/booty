@@ -3,32 +3,184 @@ package db
 import (
 	"booty/internal"
 	"context"
+	"errors"
+	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // `password` is hash
 //
-// return `userID` and error
+// returns (`userID`, `error`)
 func (d *DatabaseHandler) InsertUser(pctx context.Context, username, password string) (int64, error) {
 	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
 	defer cancel()
 
 	query := `
-		INSERT INTO users (name, password)
+		INSERT INTO users (name, password_hash)
 		VALUES ($1, $2)
 		ON CONFLICT (name) DO NOTHING
-		RETURNING id
+		RETURNING id, name
 	`
 
-	var userID int64 = -1
+	var userID int64
 	err := d.pool.QueryRow(ctx, query, username, password).Scan(&userID)
 	return userID, err
 }
 
-// return `password` and error
+// returns (`groupID`, `error`)
+func (d *DatabaseHandler) InsertGroup(pctx context.Context, creatorID int64, groupName string) (int64, error) {
+	ctx, cancel := context.WithTimeout(pctx, 5*time.Second)
+	defer cancel()
+
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return -1, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	query := `
+		INSERT INTO conversations (type, name, creator_id)
+		VALUES ('group', $1, $1)
+	`
+
+	var groupID int64
+	err = tx.QueryRow(ctx, query, groupName, creatorID).Scan(&groupID)
+	if err != nil {
+		return -1, err
+	}
+
+	query = `
+		INSERT INTO conversation_members (conversation_id, user_id, role)
+		VALUES ($1, $2, 'owner')
+	`
+	_, err = tx.Exec(ctx, query, groupID, creatorID)
+	if err != nil {
+		return -1, err
+	}
+
+	err = tx.Commit(ctx)
+	if err != nil {
+		return -1, err
+	}
+
+	return groupID, nil
+}
+
+// returns (`error`)
+func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, groupID int64) error {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		INSERT INTO conversation_members (conversation_id, user_id, role)
+		VALUES ($1, $2, 'member')
+		ON CONFLICT (conversation_id, user_id) DO NOTHING
+	`
+
+	_, err := d.pool.Exec(ctx, query, groupID, userID)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// returns (`convID`, `error`)
 //
-// `password` is the hash version stored in the database
-func (d *DatabaseHandler) GetUser(pctx context.Context, username string) (internal.DbUser, error) {
+// will create a new dm if not exist and also query all existing messages from the dm conversation
+//
+// `user1ID` is the one who is querying the database
+func (d *DatabaseHandler) QueryDirectMessage(pctx context.Context, user1ID, user2ID int64) (int64, error) {
+	ctx, cancel := context.WithTimeout(pctx, 10*time.Second)
+	defer cancel()
+
+	u1, u2 := user1ID, user2ID
+	if u1 > u2 {
+		u1, u2 = u2, u1
+	}
+
+	// create if no existing direct message between the 2 users
+	query := `
+		INSERT INTO conversations (type, direct_user1, direct_user2)
+		VALUES ('direct', $1, $2)
+		ON CONFLICT (direct_user1, direct_user2) WHERE type = 'direct'
+		DO NOTHING
+		RETURNING id
+	`
+
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return -1, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	var dmID int64
+	err = tx.QueryRow(ctx, query, u1, u2).Scan(&dmID)
+
+	// fetch existing direct message id
+	if errors.Is(err, pgx.ErrNoRows) {
+		query = `
+			SELECT id FROM conversations
+			WHERE type = 'direct' AND direct_user1 = $1 AND direct_user2 = $2
+		`
+		err = tx.QueryRow(ctx, query, u1, u2).Scan(&dmID)
+		if err != nil {
+			return -1, err
+		}
+	}
+
+	if err != nil {
+		return -1, err
+	}
+
+	query = `
+		INSERT INTO conversation_members (conversation_id, user_id)
+		VALUES ($1, $2)
+	`
+
+	// insert `user1` to `conversation_members`
+	_, err = tx.Exec(ctx, query, dmID, user1ID)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
+		if pgErr.Code == "23505" {
+			return dmID, nil
+		}
+	}
+
+	if err != nil {
+		return -1, err
+	}
+
+	d.logger.Info("user insert to conversation_member", "userID", user1ID, "convID", dmID)
+
+	// insert `user2` to `conversation_members`
+	_, err = tx.Exec(ctx, query, dmID, user2ID)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
+		if pgErr.Code == "23505" {
+			return dmID, nil
+		}
+	}
+
+	if err != nil {
+		return -1, err
+	}
+
+	d.logger.Info("user insert to conversation_member", "userID", user2ID, "convID", dmID)
+
+	err = tx.Commit(ctx)
+	if err != nil {
+		return -1, err
+	}
+
+	// also known as `convID`
+	return dmID, nil
+}
+
+func (d *DatabaseHandler) GetUserByName(pctx context.Context, name string) (internal.DbUser, error) {
 	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
 	defer cancel()
 
@@ -38,8 +190,8 @@ func (d *DatabaseHandler) GetUser(pctx context.Context, username string) (intern
 	`
 
 	var user internal.DbUser
-	err := d.pool.QueryRow(ctx, query, username).Scan(
-		&user.Id,
+	err := d.pool.QueryRow(ctx, query, name).Scan(
+		&user.UserId,
 		&user.Name,
 		&user.Password,
 		&user.CreatedAt,
@@ -48,18 +200,74 @@ func (d *DatabaseHandler) GetUser(pctx context.Context, username string) (intern
 	return user, err
 }
 
-// return `message id` and error
-func (d *DatabaseHandler) InsertMessage(pctx context.Context, userID int64, message string) (int64, error) {
+// returns (`DbUser`, `error`)
+//
+// `password` is the hash version stored in the database
+func (d *DatabaseHandler) GetUserById(pctx context.Context, userID int64) (internal.DbUser, error) {
 	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
 	defer cancel()
 
 	query := `
-		INSERT INTO messages (user_id, data)
-		VALUES ($1, $2)
-		RETURNING id
+		SELECT * FROM users
+		WHERE id = $1
+	`
+
+	var user internal.DbUser
+	err := d.pool.QueryRow(ctx, query, userID).Scan(
+		&user.UserId,
+		&user.Name,
+		&user.Password,
+		&user.CreatedAt,
+	)
+
+	return user, err
+}
+
+// return (`message id`, `createdAt`, `error`)
+//
+// `convID` can be either `groupID` or `dmID` depending on where the message is send
+func (d *DatabaseHandler) InsertMessage(pctx context.Context, convID int64, senderID int64, message string) (int64, time.Time, error) {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return -1, time.Time{}, err
+	}
+
+	defer tx.Rollback(ctx)
+
+	var ok bool
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM conversation_members
+			WHERE conversation_id = $1 AND user_id = $2
+		)
+	`
+
+	err = tx.QueryRow(ctx, query, convID, senderID).Scan(&ok)
+	if err != nil {
+		return -1, time.Time{}, err
+	}
+
+	if !ok {
+		return -1, time.Time{}, fmt.Errorf("user is not a member, convID: %d, senderID: %d", convID, senderID)
+	}
+
+	query = `
+		INSERT INTO messages (conversation_id, sender_id, data)
+		VALUES ($1, $2, $3)
+		RETURNING id, created_at
 	`
 
 	var messageID int64
-	err := d.pool.QueryRow(ctx, query, userID, message).Scan(&messageID)
-	return messageID, err
+	var createdAt time.Time
+	err = tx.QueryRow(ctx, query, convID, senderID, message).Scan(&messageID, &createdAt)
+
+	err = tx.Commit(ctx)
+	if err != nil {
+		return -1, time.Time{}, err
+	}
+
+	return messageID, createdAt, nil
 }

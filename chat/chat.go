@@ -1,14 +1,16 @@
 package chat
 
 import (
+	"booty/cache"
 	"booty/db"
+	"booty/internal"
 	"context"
 	"fmt"
 	"log/slog"
 	"sync"
 
 	"github.com/coder/websocket"
-	"golang.org/x/sync/errgroup"
+	// "golang.org/x/sync/errgroup"
 )
 
 type ChatHandler struct {
@@ -16,70 +18,108 @@ type ChatHandler struct {
 	clients map[int64]*Client
 	logger  *slog.Logger
 	d       *db.DatabaseHandler
+	r       *cache.RedisCache
 }
 
-func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler) *ChatHandler {
+func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCache) *ChatHandler {
 	return &ChatHandler{
 		mu:      sync.RWMutex{},
 		clients: map[int64]*Client{},
 		logger:  logger,
 		d:       d,
+		r:       r,
 	}
 }
 
-func (ch *ChatHandler) Handle(pctx context.Context, userID int64, msg Message) error {
-	ch.logger.Info("message received", "message", msg.Msg)
-	msgID, err := ch.d.InsertMessage(pctx, userID, msg.Msg)
-	if err != nil {
-		return fmt.Errorf("failed to insert message: %v", err)
-	}
+func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, senderID int64) error {
+	ch.logger.Info("message received", "message", msg.Message)
 
-	ch.logger.Info("message inserted", "message_id", msgID)
-
-	err = ch.broadcast(pctx, userID, msgID, msg)
+	convID, err := ch.handleTargetType(pctx, msg, senderID)
 	if err != nil {
 		return err
 	}
 
+	msgID, createdAt, err := ch.d.InsertMessage(pctx, convID, senderID, msg.Message)
+	if err != nil {
+		return fmt.Errorf("failed to insert message: %v", err)
+	}
+
+	ch.logger.Info("message inserted", "target_type", msg.TargetType, "target_id", msg.TargetId, "message_id", msgID, "time", createdAt.String())
+
+	// err = ch.broadcast(pctx, senderID, msgID, msg)
+	// if err != nil {
+	// 	return err
+	// }
+
 	return nil
 }
 
-func (ch *ChatHandler) broadcast(pctx context.Context, userID int64, msgID int64, msg Message) error {
-	ch.mu.RLock()
-	clients := make([]*Client, 0, len(ch.clients))
-	for _, c := range ch.clients {
-		if c.Id == userID {
-			continue
-		}
-		clients = append(clients, c)
+func (ch *ChatHandler) handleTargetType(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
+	switch msg.TargetType {
+	case "direct":
+		return ch.handle_direct_msg(pctx, msg, senderID)
+	case "group":
+		return ch.handle_group_msg(pctx, msg, senderID)
+	default:
+		return -1, fmt.Errorf("invalid target_type: %s", msg.TargetType)
 	}
-	ch.mu.RUnlock()
-
-	g, ctx := errgroup.WithContext(pctx)
-	g.SetLimit(32)
-
-	for _, c := range clients {
-		g.Go(func() error {
-			msgHandler := NewMessageHandler(c, msg, ch.logger)
-			err := msgHandler.SendMsg(ctx)
-			if err != nil {
-				ch.Unsubscribe(c)
-				return err
-			}
-
-			ch.logger.Info("message sent", "sender", userID, "receiver", c.Id, "message_id", msgID)
-			return nil
-		})
-	}
-
-	return g.Wait()
 }
+
+func (ch *ChatHandler) handle_direct_msg(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
+	// FIX: handle if senderID and TargetID exist before putting them both part of conversations
+	// which will fail since it use users id as the foreign key (will give error since it doesn't exist)
+	convID, err := ch.d.QueryDirectMessage(pctx, senderID, msg.TargetId)
+	if err != nil {
+		return -1, err
+	}
+
+	return convID, nil
+}
+
+func (ch *ChatHandler) handle_group_msg(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
+	// convID, err := ch.d
+
+	return -1, nil
+}
+
+// func (ch *ChatHandler) broadcast(pctx context.Context, userID int64, msgID int64, msg Message) error {
+// 	ch.mu.RLock()
+// 	clients := make([]*Client, 0, len(ch.clients))
+// 	for _, c := range ch.clients {
+// 		if c.Id == userID {
+// 			continue
+// 		}
+// 		clients = append(clients, c)
+// 	}
+// 	ch.mu.RUnlock()
+
+// 	g, ctx := errgroup.WithContext(pctx)
+// 	g.SetLimit(32)
+
+// 	for _, c := range clients {
+// 		g.Go(func() error {
+// 			msgHandler := NewMessageHandler(c, msg, ch.logger)
+// 			err := msgHandler.SendMsg(ctx)
+// 			if err != nil {
+// 				ch.Unsubscribe(c)
+// 				return err
+// 			}
+
+// 			ch.logger.Info("message sent", "sender", userID, "receiver", c.Id, "message_id", msgID)
+// 			return nil
+// 		})
+// 	}
+
+// 	return g.Wait()
+// }
 
 func (ch *ChatHandler) Subscribe(conn *websocket.Conn, client *Client) {
 	ch.mu.Lock()
 	old, exist := ch.clients[client.Id]
 	ch.clients[client.Id] = client
 	ch.mu.Unlock()
+
+	// ch.r.AddUser(client.Id, client)
 
 	if exist {
 		old.close()

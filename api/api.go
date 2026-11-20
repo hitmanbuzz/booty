@@ -1,6 +1,7 @@
 package api
 
 import (
+	"booty/cache"
 	"booty/chat"
 	"booty/db"
 	"booty/internal"
@@ -26,7 +27,7 @@ type apiHandler struct {
 	addr       string
 }
 
-func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHandler) (*apiHandler, error) {
+func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHandler, r *cache.RedisCache) (*apiHandler, error) {
 	authKey, err := base64.StdEncoding.DecodeString(os.Getenv("SESSION_AUTH_KEY"))
 	if err != nil {
 		return nil, fmt.Errorf("invalid session auth key: %v", err)
@@ -64,7 +65,7 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHand
 		engine:     engine,
 		route: &apiRoute{
 			logger:      logger,
-			chatHandler: chat.NewChatHandler(logger, d),
+			chatHandler: chat.NewChatHandler(logger, d, r),
 			config:      cfg,
 			d:           d,
 		},
@@ -95,6 +96,7 @@ func (a *apiHandler) Run() error {
 	auth.Use(internal.AuthMiddleware(a.cfg))
 	{
 		auth.GET("/ws", a.route.websocket)
+		auth.POST("/message", a.route.message)
 	}
 
 	a.logRoutes()

@@ -14,11 +14,11 @@ import (
 type DatabaseHandler struct {
 	dbUrl  string
 	pool   *pgxpool.Pool
-	cfg    internal.Config
+	cfg    *internal.Config
 	logger *slog.Logger
 }
 
-func NewDatabaseHandler(logger *slog.Logger, cfg internal.Config) (*DatabaseHandler, error) {
+func NewDatabaseHandler(logger *slog.Logger, cfg *internal.Config) (*DatabaseHandler, error) {
 	dbname := os.Getenv("DB_NAME")
 	dbuser := os.Getenv("DB_USER")
 	dbpass := os.Getenv("DB_PASS")
@@ -40,6 +40,9 @@ func (d *DatabaseHandler) Run(pctx context.Context) error {
 		}
 		d.pool = pool
 	}
+
+	// NOTE: do i need it ???
+	defer d.pool.Close()
 
 	ticker := time.NewTicker(time.Duration(d.cfg.Database.Interval) * time.Second)
 	defer ticker.Stop()

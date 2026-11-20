@@ -10,5 +10,18 @@ services:
       - pgdata:/var/lib/postgresql
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
 
+  redis:
+    image: redis:8.10-alpine
+    container_name: redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    environment:
+      REDIS_ARGS: --requirepass ${REDIS_PASS} --appendonly yes
+    volumes:
+      - redis-data:/data
+
 volumes:
   pgdata:
+  redis-data:
+    driver: local

@@ -19,10 +19,11 @@ type AuthConfig struct {
 }
 
 type CookieConfig struct {
-	UserIdKey string `yaml:"user_id_key"`
-	Domain    string `yaml:"domain"`
-	Age       int    `yaml:"age"`
-	Secure    bool   `yaml:"secure"`
+	UserIdKey   string `yaml:"user_id_key"`
+	UserNameKey string `yaml:"user_name_key"`
+	Domain      string `yaml:"domain"`
+	Age         int    `yaml:"age"`
+	Secure      bool   `yaml:"secure"`
 }
 
 type MessageConfig struct {

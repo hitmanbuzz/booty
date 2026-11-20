@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -40,9 +41,10 @@ func HandleAuthInput(cfg *Config, username, password string) bool {
 }
 
 // this set the `cookie` as well the `session`
-func SetUserCookie(gctx *gin.Context, userID int64, cfg *Config, logger *slog.Logger) error {
+func SetUserCookie(gctx *gin.Context, userID int64, name string, cfg *Config, logger *slog.Logger) error {
 	session := sessions.Default(gctx)
 	session.Set(cfg.Cookie.UserIdKey, userID)
+	session.Set(cfg.Cookie.UserNameKey, name)
 	err := session.Save()
 	if err != nil {
 		return err
@@ -50,6 +52,24 @@ func SetUserCookie(gctx *gin.Context, userID int64, cfg *Config, logger *slog.Lo
 
 	logger.Info("session cookie set", "user_id", userID)
 	return nil
+}
+
+// returns (`userName`, `userID`, error)
+func GetUserFromCookie(gctx *gin.Context, cfg *Config) (string, int64, error) {
+	session := sessions.Default(gctx)
+	userID := session.Get(cfg.Cookie.UserIdKey)
+	userName := session.Get(cfg.Cookie.UserNameKey)
+
+	if userID == nil {
+		return "", -1, fmt.Errorf("userID is empty")
+	}
+
+	if userName == nil {
+		return "", -1, fmt.Errorf("userName is empty")
+	}
+
+	// NOTE: do we care about the type conversion error handling
+	return userName.(string), userID.(int64), nil
 }
 
 func AuthMiddleware(cfg *Config) gin.HandlerFunc {

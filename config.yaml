@@ -13,6 +13,7 @@ auth:
 
 cookie:
   user_id_key: userID
+  user_name_key: username
   age: 2592000 # seconds
   domain: ""
   secure: false # development
