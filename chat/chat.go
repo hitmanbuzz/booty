@@ -5,7 +5,6 @@ import (
 	"booty/db"
 	"booty/internal"
 	"context"
-	"fmt"
 	"log/slog"
 	"sync"
 
@@ -31,71 +30,14 @@ func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCa
 	}
 }
 
-func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, senderID int64) error {
-	ch.logger.Info("message received", "message", msg.Message)
-
-	convID, err := ch.handleTargetType(pctx, msg, senderID)
+func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, sender *internal.MsgUser) error {
+	msgHandler := NewMessageHandler(sender, msg, ch.logger, ch.d)
+	err := msgHandler.HandleMsg(pctx)
 	if err != nil {
 		return err
 	}
 
-	msgID, createdAt, err := ch.d.InsertMessage(pctx, convID, senderID, msg.Message)
-	if err != nil {
-		return fmt.Errorf("failed to insert message: %v", err)
-	}
-
-	ch.logger.Info("message inserted", "target_type", msg.TargetType, "target_id", msg.TargetId, "message_id", msgID, "time", createdAt.String())
-
-	// err = ch.broadcast(pctx, senderID, msgID, msg)
-	// if err != nil {
-	// 	return err
-	// }
-
 	return nil
-}
-
-func (ch *ChatHandler) handleTargetType(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
-	switch msg.TargetType {
-	case "direct":
-		return ch.handle_direct_msg(pctx, msg, senderID)
-	case "group":
-		return ch.handle_group_msg(pctx, msg, senderID)
-	default:
-		return -1, fmt.Errorf("invalid target_type: %s", msg.TargetType)
-	}
-}
-
-func (ch *ChatHandler) handle_direct_msg(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
-	exist, err := ch.d.UserExist(pctx, senderID)
-	if err != nil {
-		return -1, err
-	}
-
-	if !exist {
-		return -1, fmt.Errorf("sender user does not exist: %d", senderID)
-	}
-
-	exist, err = ch.d.UserExist(pctx, msg.TargetId)
-	if err != nil {
-		return -1, err
-	}
-
-	if !exist {
-		return -1, fmt.Errorf("target user does not exist: %d", msg.TargetId)
-	}
-
-	convID, err := ch.d.QueryDirectMessage(pctx, senderID, msg.TargetId)
-	if err != nil {
-		return -1, err
-	}
-
-	return convID, nil
-}
-
-func (ch *ChatHandler) handle_group_msg(pctx context.Context, msg internal.RequestMsg, senderID int64) (int64, error) {
-	// convID, err := ch.d
-
-	return -1, nil
 }
 
 // func (ch *ChatHandler) broadcast(pctx context.Context, userID int64, msgID int64, msg Message) error {
@@ -135,7 +77,7 @@ func (ch *ChatHandler) Subscribe(conn *websocket.Conn, client *Client) {
 	ch.clients[client.Id] = client
 	ch.mu.Unlock()
 
-	// ch.r.AddUser(client.Id, client)
+	ch.r.AddUser(client.Id, client.Name)
 
 	if exist {
 		old.close()
@@ -150,6 +92,8 @@ func (ch *ChatHandler) Unsubscribe(client *Client) {
 		delete(ch.clients, client.Id)
 	}
 	ch.mu.Unlock()
+
+	ch.r.RemoveUser(client.Id)
 
 	client.close()
 	ch.logger.Info("client disconnected", "status", "unsubscribe", "userID", client.Id)

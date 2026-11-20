@@ -2,6 +2,11 @@ package internal
 
 import "time"
 
+type MsgUser struct {
+	Id   int64
+	Name string
+}
+
 // -------- HTTP BODY -------
 
 type RequestConv struct {

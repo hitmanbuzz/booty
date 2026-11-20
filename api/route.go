@@ -41,9 +41,10 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 	client := &chat.Client{
 		Id:   -1,
 		Conn: conn,
+		Name: "",
 	}
 
-	err = client.SetUserId(gctx, ar.config)
+	err = client.SetUser(gctx, ar.config)
 	if err != nil {
 		ar.logger.Error("error get userID", "error", err)
 		gctx.JSON(http.StatusUnauthorized, gin.H{
@@ -81,6 +82,7 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 				)
 			}
 			ar.chatHandler.Unsubscribe(client)
+			return
 		}
 	}
 }
@@ -106,7 +108,7 @@ func (ar *apiRoute) message(gctx *gin.Context) {
 		return
 	}
 
-	_, senderID, err := internal.GetUserFromCookie(gctx, ar.config)
+	senderName, senderID, err := internal.GetUserFromCookie(gctx, ar.config)
 	if err != nil {
 		ar.logger.Error("error getting user data from cookie", "error", err)
 		gctx.JSON(http.StatusBadRequest, gin.H{
@@ -115,8 +117,13 @@ func (ar *apiRoute) message(gctx *gin.Context) {
 		return
 	}
 
+	sender := internal.MsgUser{
+		Id:   senderID,
+		Name: senderName,
+	}
+
 	// NOTE: handle the target_type on `chat` handler part
-	err = ar.chatHandler.Handle(gctx.Request.Context(), body, senderID)
+	err = ar.chatHandler.Handle(gctx.Request.Context(), body, &sender)
 	if err != nil {
 		ar.logger.Error("error sending message", "error", err)
 		gctx.JSON(http.StatusInternalServerError, gin.H{
@@ -126,6 +133,11 @@ func (ar *apiRoute) message(gctx *gin.Context) {
 	}
 
 	ar.logger.Info("message request", "target_type", body.TargetType, "target_id", body.TargetId, "message_len", len(body.Message))
+	gctx.JSON(http.StatusOK, gin.H{
+		"status": "message sent",
+		"target": body.TargetId,
+		"type":   body.TargetType,
+	})
 }
 
 func (ar *apiRoute) join_group(gctx *gin.Context) {}

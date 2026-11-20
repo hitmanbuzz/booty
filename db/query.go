@@ -91,7 +91,7 @@ func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, 
 
 // returns (`convID`, `error`)
 //
-// will create a new dm if not exist and also query all existing messages from the dm conversation
+// will create a new dm if not exist
 //
 // `user1ID` is the one who is querying the database
 func (d *DatabaseHandler) QueryDirectMessage(pctx context.Context, user1ID, user2ID int64) (int64, error) {

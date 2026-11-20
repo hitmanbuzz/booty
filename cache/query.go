@@ -16,6 +16,7 @@ func (rc *RedisCache) AddUser(userID int64, name string) error {
 		"name", name,
 	).Err()
 	if err != nil {
+		rc.logger.Error("failed to add user to redis", "userID", userID, "name", name)
 		return err
 	}
 

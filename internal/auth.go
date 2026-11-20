@@ -68,7 +68,7 @@ func GetUserFromCookie(gctx *gin.Context, cfg *Config) (string, int64, error) {
 		return "", -1, fmt.Errorf("userName is empty")
 	}
 
-	// NOTE: do we care about the type conversion error handling
+	// NOTE: do we care about the type conversion error handling ???
 	return userName.(string), userID.(int64), nil
 }
 
