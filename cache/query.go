@@ -10,13 +10,8 @@ func (rc *RedisCache) AddUser(userID int64, name string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	key := fmt.Sprintf("user:%d", userID)
-	err := rc.rdb.HSet(ctx, key,
-		"user_id", userID,
-		"name", name,
-	).Err()
+	err := rc.rdb.SAdd(ctx, "online_users", userID).Err()
 	if err != nil {
-		rc.logger.Error("failed to add user to redis", "userID", userID, "name", name)
 		return err
 	}
 
@@ -28,11 +23,26 @@ func (rc *RedisCache) RemoveUser(userID int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	key := fmt.Sprintf("user:%d", userID)
-	err := rc.rdb.Del(ctx, key).Err()
+	err := rc.rdb.SRem(ctx, "online_users", userID).Err()
 	if err != nil {
-		rc.logger.Warn("failed to remove user from redis", "userID", userID, "reason", "not online")
+		rc.logger.Warn("failed to remove user from redis online_users", "userID", userID, "reason", "not online")
 	} else {
-		rc.logger.Info("user remove from redis", "userID", userID)
+		rc.logger.Info("user remove from redis online_users", "userID", userID)
 	}
+}
+
+// NOTE: only use this when preloading the data from `database` so that it can avoid database query for every query
+//
+// also use this when user join new conversation while online to update (first store in database then store in redis)
+func (rc *RedisCache) AddUserToConv(userID int64, convID int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	key := fmt.Sprintf("conv:%d", convID)
+	err := rc.rdb.SAdd(ctx, key, userID).Err()
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

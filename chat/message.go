@@ -53,9 +53,12 @@ func (m *MessageHandler) HandleMsg(pctx context.Context) error {
 		"time", createdAt.String(),
 	)
 
+	// TODO: broadcast the message to all online users with same `convID`
+
 	return nil
 }
 
+// returns (`convID`, `error`)
 func (m *MessageHandler) handleTargetType(pctx context.Context) (int64, error) {
 	switch m.message.TargetType {
 	case "direct":
@@ -67,6 +70,7 @@ func (m *MessageHandler) handleTargetType(pctx context.Context) (int64, error) {
 	}
 }
 
+// returns (`convID`, `error`)
 func (m *MessageHandler) handle_direct_msg(pctx context.Context) (int64, error) {
 	exist, err := m.d.UserExist(pctx, m.sender.Id)
 	if err != nil {
@@ -94,6 +98,7 @@ func (m *MessageHandler) handle_direct_msg(pctx context.Context) (int64, error) 
 	return convID, nil
 }
 
+// returns (`convID`, `error`)
 func (m *MessageHandler) handle_group_msg(pctx context.Context) (int64, error) {
 	// TODO: implement group messaging
 	return -1, nil

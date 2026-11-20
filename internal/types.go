@@ -39,3 +39,8 @@ type RedisUser struct {
 	UserId int64  `redis:"user_id"`
 	Name   string `redis:"name"`
 }
+
+type RedisConv struct {
+	ConvId int64
+	UserId int64
+}
