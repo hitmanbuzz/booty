@@ -44,5 +44,6 @@ func (rc *RedisCache) AddUserToConv(userID int64, convID int64) error {
 		return err
 	}
 
+	rc.logger.Info("user added to redis conversation cache", "convID", convID, "userID", userID)
 	return nil
 }

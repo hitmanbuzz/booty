@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"booty/cache"
 	"booty/db"
 	"booty/internal"
 	"context"
@@ -32,7 +33,7 @@ func NewMessageHandler(
 	}
 }
 
-func (m *MessageHandler) HandleMsg(pctx context.Context) error {
+func (m *MessageHandler) HandleMsg(pctx context.Context, r *cache.RedisCache) error {
 	m.logger.Info("message received", "message", m.message.Message)
 
 	convID, err := m.handleTargetType(pctx)

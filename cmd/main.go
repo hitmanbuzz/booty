@@ -48,7 +48,7 @@ func main() {
 	}
 
 	// redis instance
-	r := cache.NewRedisCache(logger, &cfg)
+	r := cache.NewRedisCache(logger, d, &cfg)
 
 	// api server instance
 	a, err := api.NewApiHandler(logger, &cfg, d, r)

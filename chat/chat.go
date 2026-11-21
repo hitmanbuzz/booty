@@ -32,7 +32,7 @@ func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCa
 
 func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, sender *internal.MsgUser) error {
 	msgHandler := NewMessageHandler(sender, msg, ch.logger, ch.d)
-	err := msgHandler.HandleMsg(pctx)
+	err := msgHandler.HandleMsg(pctx, ch.r)
 	if err != nil {
 		return err
 	}
