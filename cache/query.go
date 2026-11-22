@@ -38,12 +38,26 @@ func (rc *RedisCache) AddUserToConv(userID int64, convID int64) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	key := fmt.Sprintf("conv:%d", convID)
-	err := rc.rdb.SAdd(ctx, key, userID).Err()
+	key := fmt.Sprintf("conv:%d", userID)
+	err := rc.rdb.SAdd(ctx, key, convID).Err()
 	if err != nil {
 		return err
 	}
 
 	rc.logger.Info("user added to redis conversation cache", "convID", convID, "userID", userID)
+	return nil
+}
+
+func (rc *RedisCache) RemoveUserFromConv(userID int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	key := fmt.Sprintf("conv:%d", userID)
+	err := rc.rdb.SRem(ctx, key, userID).Err()
+	if err != nil {
+		return err
+	}
+
+	rc.logger.Info("user remove from redis conversation cache", "userID", userID)
 	return nil
 }

@@ -104,7 +104,7 @@ func (ch *ChatHandler) Subscribe(ctx context.Context, conn *websocket.Conn, clie
 	return nil
 }
 
-func (ch *ChatHandler) Unsubscribe(client *Client) {
+func (ch *ChatHandler) Unsubscribe(client *Client) error {
 	ch.mu.Lock()
 	if old, exist := ch.clients[client.Id]; exist && old == client {
 		delete(ch.clients, client.Id)
@@ -112,7 +112,12 @@ func (ch *ChatHandler) Unsubscribe(client *Client) {
 	ch.mu.Unlock()
 
 	ch.r.RemoveUser(client.Id)
+	err := ch.r.RemoveUserFromConv(client.Id)
+	if err != nil {
+		return err
+	}
 
 	client.close()
 	ch.logger.Info("client disconnected", "status", "unsubscribe", "userID", client.Id)
+	return nil
 }

@@ -88,7 +88,14 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 					"error", err,
 				)
 			}
-			ar.chatHandler.Unsubscribe(client)
+			err := ar.chatHandler.Unsubscribe(client)
+			if err != nil {
+				ar.logger.Error(
+					"failed to unsubscribe user from redis",
+					"userID", client.Id,
+					"userName", client.Name,
+				)
+			}
 			return
 		}
 	}
