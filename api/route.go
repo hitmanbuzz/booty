@@ -61,10 +61,17 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 		return
 	}
 
-	ar.chatHandler.Subscribe(conn, client)
-
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+
+	err = ar.chatHandler.Subscribe(ctx, conn, client)
+	if err != nil {
+		ar.logger.Error("failed to subscribe user", "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to subscribe user due to to internal server error",
+		})
+		return
+	}
 
 	for {
 		_, _, err := conn.Read(ctx)

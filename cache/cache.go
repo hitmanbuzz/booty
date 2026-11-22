@@ -50,10 +50,6 @@ func (rc *RedisCache) Run(pctx context.Context) error {
 	rc.logger.Info("redis ping successful")
 	rc.logger.Info("redis connection", "status", "success")
 
-	if err := rc.preload(pctx); err != nil {
-		return err
-	}
-
 	for {
 		select {
 		case <-pctx.Done():
@@ -81,35 +77,6 @@ func (rc *RedisCache) Run(pctx context.Context) error {
 			}
 		}
 	}
-}
-
-func (rc *RedisCache) preload(pctx context.Context) error {
-	rc.logger.Info("preloading database data to redis")
-
-	convIdsChan := make(chan int64, 10)
-
-	err := rc.d.GetAllConvIds(pctx, convIdsChan)
-	if err != nil {
-		return err
-	}
-
-	for convID := range convIdsChan {
-		userIdsChan := make(chan int64, 10)
-		err := rc.d.GetUserByConvId(pctx, convID, userIdsChan)
-		if err != nil {
-			return err
-		}
-
-		for userID := range userIdsChan {
-			err = rc.AddUserToConv(userID, convID)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	rc.logger.Info("preload database data to redis done successfuly")
-	return nil
 }
 
 func (rc *RedisCache) healthCheck(pctx context.Context) error {

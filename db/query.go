@@ -89,6 +89,40 @@ func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, 
 	return nil
 }
 
+func (d *DatabaseHandler) GetConvIdByUser(pctx context.Context, userID int64, convIds chan<- int64) error {
+	ctx, cancel := context.WithTimeout(pctx, 5*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT conversation_id FROM conversation_members
+		WHERE user_id = $1
+	`
+
+	rows, err := d.pool.Query(ctx, query, userID)
+	if err != nil {
+		return err
+	}
+
+	defer rows.Close()
+	defer close(convIds)
+
+	for rows.Next() {
+		var convID int64
+		err := rows.Scan(&convID)
+		if err != nil {
+			return err
+		}
+
+		convIds <- convID
+	}
+
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func (d *DatabaseHandler) GetUserByConvId(pctx context.Context, convID int64, userIds chan<- int64) error {
 	ctx, cancel := context.WithTimeout(pctx, 10*time.Second)
 	defer cancel()

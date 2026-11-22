@@ -71,12 +71,29 @@ func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, sen
 // 	return g.Wait()
 // }
 
-func (ch *ChatHandler) Subscribe(conn *websocket.Conn, client *Client) {
+func (ch *ChatHandler) Subscribe(ctx context.Context, conn *websocket.Conn, client *Client) error {
 	ch.mu.Lock()
 	old, exist := ch.clients[client.Id]
 	ch.clients[client.Id] = client
 	ch.mu.Unlock()
 
+	convIDsChan := make(chan int64, 10)
+	err := ch.d.GetConvIdByUser(ctx, client.Id, convIDsChan)
+	if err != nil {
+		return err
+	}
+
+	total := 0
+
+	for convID := range convIDsChan {
+		err := ch.r.AddUserToConv(client.Id, convID)
+		if err != nil {
+			return err
+		}
+		total++
+	}
+
+	ch.logger.Info("conversation ids loaded to redis", "userID", client.Id, "userName", client.Name, "total", total)
 	ch.r.AddUser(client.Id, client.Name)
 
 	if exist {
@@ -84,6 +101,7 @@ func (ch *ChatHandler) Subscribe(conn *websocket.Conn, client *Client) {
 	}
 
 	ch.logger.Info("client connected", "status", "subscribe", "userID", client.Id)
+	return nil
 }
 
 func (ch *ChatHandler) Unsubscribe(client *Client) {
