@@ -7,8 +7,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-
-	"github.com/coder/websocket"
 )
 
 type MessageHandler struct {
@@ -33,17 +31,18 @@ func NewMessageHandler(
 	}
 }
 
-func (m *MessageHandler) HandleMsg(pctx context.Context, r *cache.RedisCache) error {
-	m.logger.Info("message received", "message", m.message.Message)
+func (m *MessageHandler) HandleMsg(pctx context.Context, r *cache.RedisCache) (int64, error) {
+	m.logger.Info("message received", "senderUserID", m.sender.Id, "senderUserName", m.sender.Name, "message", m.message.Message)
 
+	// TODO: handle message length and size
 	convID, err := m.handleTargetType(pctx)
 	if err != nil {
-		return err
+		return -1, err
 	}
 
 	msgID, createdAt, err := m.d.InsertMessage(pctx, convID, m.sender.Id, m.message.Message)
 	if err != nil {
-		return fmt.Errorf("failed to insert message: %v", err)
+		return -1, fmt.Errorf("failed to insert message: %v", err)
 	}
 
 	m.logger.Info(
@@ -54,9 +53,7 @@ func (m *MessageHandler) HandleMsg(pctx context.Context, r *cache.RedisCache) er
 		"time", createdAt.String(),
 	)
 
-	// TODO: broadcast the message to all online users with same `convID`
-
-	return nil
+	return convID, nil
 }
 
 // returns (`convID`, `error`)
@@ -103,14 +100,4 @@ func (m *MessageHandler) handle_direct_msg(pctx context.Context) (int64, error) 
 func (m *MessageHandler) handle_group_msg(pctx context.Context) (int64, error) {
 	// TODO: implement group messaging
 	return -1, nil
-}
-
-// send msg to client
-func (m *MessageHandler) SendMsg(pctx context.Context) error {
-	err := m.target.Conn.Write(pctx, websocket.MessageText, []byte(m.message.Message))
-	if err != nil {
-		return err
-	}
-
-	return nil
 }

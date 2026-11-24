@@ -2,6 +2,7 @@ package chat
 
 import (
 	"booty/internal"
+	"context"
 	"sync"
 
 	"github.com/coder/websocket"
@@ -20,6 +21,16 @@ func (c *Client) close() {
 	c.closeOnce.Do(func() {
 		c.Conn.Close(websocket.StatusInternalError, "write failed")
 	})
+}
+
+// send msg to client
+func (c *Client) SendMsg(pctx context.Context, msg internal.RequestMsg) error {
+	err := c.Conn.Write(pctx, websocket.MessageText, []byte(msg.Message))
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // this is use to store websocket connections internally in go in memory

@@ -182,20 +182,20 @@ func (ar *apiRoute) register(gctx *gin.Context) {
 	}
 
 	userID, err := ar.d.InsertUser(gctx.Request.Context(), username, hashPass)
+	if errors.Is(err, pgx.ErrNoRows) {
+		ar.logger.Info("user already exist", "username", username)
+		gctx.JSON(http.StatusConflict, gin.H{
+			"error": "user already exist",
+		})
+		return
+	}
+
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			ar.logger.Info("user already exist", "username", username)
-			gctx.JSON(http.StatusConflict, gin.H{
-				"error": "user already exist",
-			})
-			return
-		} else {
-			ar.logger.Error("failed to create user", "username", username, "error", err)
-			gctx.JSON(http.StatusInternalServerError, gin.H{
-				"error": "failed to create user due to internal server error",
-			})
-			return
-		}
+		ar.logger.Error("failed to create user", "username", username, "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to create user due to internal server error",
+		})
+		return
 	}
 
 	err = internal.SetUserCookie(gctx, userID, username, ar.config, ar.logger)

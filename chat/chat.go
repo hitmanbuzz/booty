@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/coder/websocket"
-	// "golang.org/x/sync/errgroup"
+	"golang.org/x/sync/errgroup"
 )
 
 type ChatHandler struct {
@@ -32,44 +32,44 @@ func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCa
 
 func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, sender *internal.MsgUser) error {
 	msgHandler := NewMessageHandler(sender, msg, ch.logger, ch.d)
-	err := msgHandler.HandleMsg(pctx, ch.r)
+	convID, err := msgHandler.HandleMsg(pctx, ch.r)
 	if err != nil {
 		return err
 	}
 
-	return nil
+	return ch.broadcast(pctx, convID, msg)
 }
 
-// func (ch *ChatHandler) broadcast(pctx context.Context, userID int64, msgID int64, msg Message) error {
-// 	ch.mu.RLock()
-// 	clients := make([]*Client, 0, len(ch.clients))
-// 	for _, c := range ch.clients {
-// 		if c.Id == userID {
-// 			continue
-// 		}
-// 		clients = append(clients, c)
-// 	}
-// 	ch.mu.RUnlock()
+func (ch *ChatHandler) broadcast(pctx context.Context, convID int64, msg internal.RequestMsg) error {
+	ch.mu.RLock()
+	clients := make([]*Client, 0, len(ch.clients))
+	for _, c := range ch.clients {
+		clients = append(clients, c)
+	}
+	ch.mu.RUnlock()
 
-// 	g, ctx := errgroup.WithContext(pctx)
-// 	g.SetLimit(32)
+	g, ctx := errgroup.WithContext(pctx)
+	g.SetLimit(32)
 
-// 	for _, c := range clients {
-// 		g.Go(func() error {
-// 			msgHandler := NewMessageHandler(c, msg, ch.logger)
-// 			err := msgHandler.SendMsg(ctx)
-// 			if err != nil {
-// 				ch.Unsubscribe(c)
-// 				return err
-// 			}
+	for _, c := range clients {
+		g.Go(func() error {
+			exist, err := ch.r.UserInConv(convID, c.Id)
+			if err != nil {
+				return err
+			}
 
-// 			ch.logger.Info("message sent", "sender", userID, "receiver", c.Id, "message_id", msgID)
-// 			return nil
-// 		})
-// 	}
+			if exist {
+				if err := c.SendMsg(ctx, msg); err != nil {
+					return err
+				}
+			}
 
-// 	return g.Wait()
-// }
+			return nil
+		})
+	}
+
+	return g.Wait()
+}
 
 func (ch *ChatHandler) Subscribe(ctx context.Context, conn *websocket.Conn, client *Client) error {
 	ch.mu.Lock()
@@ -111,8 +111,7 @@ func (ch *ChatHandler) Unsubscribe(client *Client) error {
 	}
 	ch.mu.Unlock()
 
-	ch.r.RemoveUser(client.Id)
-	err := ch.r.RemoveUserFromConv(client.Id)
+	err := ch.r.RemoveUser(client.Id)
 	if err != nil {
 		return err
 	}

@@ -22,7 +22,7 @@ func (d *DatabaseHandler) InsertUser(pctx context.Context, username, password st
 		INSERT INTO users (name, password_hash)
 		VALUES ($1, $2)
 		ON CONFLICT (name) DO NOTHING
-		RETURNING id, name
+		RETURNING id
 	`
 
 	var userID int64
