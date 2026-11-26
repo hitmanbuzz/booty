@@ -36,7 +36,8 @@ func (ar *apiRoute) websocket(gctx *gin.Context) {
 
 	defer conn.Close(websocket.StatusInternalError, "websocket handler exit")
 
-	conn.SetReadLimit(ar.config.Message.MaxSize)
+	// NOTE: this is not needed since the websocket connection doesn't send message directly
+	// conn.SetReadLimit(ar.config.Message.MaxSize)
 
 	client := &chat.Client{
 		Id:   -1,
