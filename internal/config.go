@@ -27,8 +27,8 @@ type CookieConfig struct {
 }
 
 type MessageConfig struct {
-	MaxSize int64 `yaml:"max_size"`
-	MaxLen  int64 `yaml:"max_len"`
+	MaxSize int `yaml:"max_size"`
+	MaxLen  int `yaml:"max_len"`
 }
 
 type DatabaseConfig struct {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -38,6 +39,22 @@ func HandleAuthInput(cfg *Config, username, password string) bool {
 	}
 
 	return true
+}
+
+// returns (`bool`, `size`, `len`)
+//
+// `len` can have -1 value if the `size` check returns false early
+func HandleMsgInput(cfg *Config, msg RequestMsg) (bool, int, int) {
+	if len(msg.Message) > cfg.Message.MaxSize {
+		return false, len(msg.Message), -1
+	}
+
+	c := utf8.RuneCountInString(msg.Message)
+	if c > cfg.Message.MaxLen {
+		return false, len(msg.Message), c
+	}
+
+	return true, len(msg.Message), c
 }
 
 // this set the `cookie` as well the `session`

@@ -31,7 +31,12 @@ func NewMessageHandler(
 	}
 }
 
-func (m *MessageHandler) HandleMsg(pctx context.Context, r *cache.RedisCache) (int64, error) {
+func (m *MessageHandler) HandleMsg(cfg *internal.Config, pctx context.Context, r *cache.RedisCache) (int64, error) {
+	ok, s, l := internal.HandleMsgInput(cfg, m.message)
+	if !ok {
+		return -1, fmt.Errorf("message too big to processed: msgSize = %d, msgLen = %d", s, l)
+	}
+
 	m.logger.Info("message received", "senderUserID", m.sender.Id, "senderUserName", m.sender.Name, "message", m.message.Message)
 
 	// TODO: handle message length and size

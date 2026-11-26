@@ -57,6 +57,8 @@ func (rc *RedisCache) AddUserToConv(userID int64, convID int64) error {
 		return err
 	}
 
+	// FIX: new user connected get log `already exist` which doesn't make sense
+	// probaby the `redis` `Result` method kinda fuck up or I messed up its interpretation
 	if result == 1 {
 		rc.logger.Info("conversation added to user", "userID", userID, "convID", convID)
 	} else {

@@ -18,9 +18,10 @@ type ChatHandler struct {
 	logger  *slog.Logger
 	d       *db.DatabaseHandler
 	r       *cache.RedisCache
+	cfg     *internal.Config
 }
 
-func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCache) *ChatHandler {
+func NewChatHandler(cfg *internal.Config, logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCache) *ChatHandler {
 	return &ChatHandler{
 		mu:      sync.RWMutex{},
 		clients: map[int64]*Client{},
@@ -32,7 +33,7 @@ func NewChatHandler(logger *slog.Logger, d *db.DatabaseHandler, r *cache.RedisCa
 
 func (ch *ChatHandler) Handle(pctx context.Context, msg internal.RequestMsg, sender *internal.MsgUser) error {
 	msgHandler := NewMessageHandler(sender, msg, ch.logger, ch.d)
-	convID, err := msgHandler.HandleMsg(pctx, ch.r)
+	convID, err := msgHandler.HandleMsg(ch.cfg, pctx, ch.r)
 	if err != nil {
 		return err
 	}
