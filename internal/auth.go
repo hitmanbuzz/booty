@@ -45,12 +45,14 @@ func HandleAuthInput(cfg *Config, username, password string) bool {
 //
 // `len` can have -1 value if the `size` check returns false early
 func HandleMsgInput(cfg *Config, msg RequestMsg) (bool, int, int) {
-	if len(msg.Message) > int(cfg.Message.MaxSize) {
+	if len(msg.Message) > int(cfg.Message.MaxSize) || len(msg.Message) == 0 {
 		return false, len(msg.Message), -1
 	}
 
+	// checking if length is 0 doesn't make sense since we already check its size
+	// but fuck anyways and just put here in case it might need
 	c := utf8.RuneCountInString(msg.Message)
-	if c > int(cfg.Message.MaxLen) {
+	if c > int(cfg.Message.MaxLen) || c == 0 {
 		return false, len(msg.Message), c
 	}
 
