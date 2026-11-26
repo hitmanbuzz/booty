@@ -28,6 +28,7 @@ func NewChatHandler(cfg *internal.Config, logger *slog.Logger, d *db.DatabaseHan
 		logger:  logger,
 		d:       d,
 		r:       r,
+		cfg:     cfg,
 	}
 }
 

@@ -82,6 +82,7 @@ func main() {
 		return nil
 	})
 
+	// redis
 	g.Go(func() error {
 		err := r.Run(gctx)
 		if err != nil {
