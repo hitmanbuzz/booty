@@ -49,6 +49,7 @@ func NewApiHandler(logger *slog.Logger, cfg *internal.Config, d *db.DatabaseHand
 	})
 
 	// TODO: put a reverse proxy and trust on that ip in the trust-proxy list
+	gin.SetMode(os.Getenv("GIN_MODE"))
 	engine := gin.Default()
 	engine.Use(sessions.Sessions("booty_session", store))
 	addr := fmt.Sprintf("%s:%s", cfg.Server.Ip, cfg.Server.Port)
