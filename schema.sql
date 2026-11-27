@@ -29,8 +29,13 @@ CREATE TABLE conversations (
     )
 );
 
-CREATE UNIQUE INDEX conversations_direct_pair
-    ON conversations (direct_user1, direct_user2) WHERE type = 'direct';
+CREATE UNIQUE INDEX unique_direct_conversation 
+ON conversations (direct_user1, direct_user2) 
+WHERE type = 'direct';
+
+CREATE UNIQUE INDEX unique_group_name 
+ON conversations (name) 
+WHERE type = 'group';
 
 -- Conversation Members
 CREATE TABLE conversation_members (

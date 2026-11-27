@@ -155,7 +155,88 @@ func (ar *apiRoute) message(gctx *gin.Context) {
 	})
 }
 
-func (ar *apiRoute) join_group(gctx *gin.Context) {}
+func (ar *apiRoute) create_group(gctx *gin.Context) {
+	var body internal.RequestCreateGroup
+
+	err := gctx.ShouldBindJSON(&body)
+	if err != nil {
+		ar.logger.Error("invalid request body", "where", "create_group", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
+	}
+
+	// TODO: put a group name length limit on the config file instead and use it
+	if len(body.GroupName) < 3 {
+		ar.logger.Error("group name short",
+			"GroupName", body.GroupName,
+			"len", len(body.GroupName),
+		)
+		// TODO: response back the allowed group name length value with the error
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "group name is short",
+		})
+		return
+	}
+
+	creatorName, creatorID, err := internal.GetUserFromCookie(gctx, ar.config)
+	if err != nil {
+		ar.logger.Error("error getting user data from cookie", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request data",
+		})
+		return
+	}
+
+	groupID, err := ar.d.InsertGroup(gctx.Request.Context(), creatorID, body.GroupName)
+	if err != nil {
+		ar.logger.Error("failed to create group",
+			"creatorID", creatorID,
+			"creatorName", creatorName,
+			"groupName", body.GroupName,
+			"error", err,
+		)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to create group due to internal server error",
+		})
+		return
+	}
+
+	ar.logger.Info("group created",
+		"creatorID", creatorID,
+		"creatorName", creatorName,
+		"groupID", groupID,
+		"groupName", body.GroupName,
+	)
+	gctx.JSON(http.StatusOK, gin.H{
+		"status":     "group created",
+		"group_id":   groupID,
+		"group_name": body.GroupName,
+	})
+}
+
+func (ar *apiRoute) join_group(gctx *gin.Context) {
+	var body internal.RequestJoinGroup
+
+	err := gctx.ShouldBindJSON(&body)
+	if err != nil {
+		ar.logger.Error("invalid request body", "where", "join_group", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request body",
+		})
+		return
+	}
+
+	if body.GroupId < 0 {
+		ar.logger.Error("invalid group id", "groupID", body.GroupId)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid group id",
+		})
+		return
+	}
+
+}
 
 // `/register` route
 func (ar *apiRoute) register(gctx *gin.Context) {

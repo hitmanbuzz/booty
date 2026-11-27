@@ -9,16 +9,26 @@ type MsgUser struct {
 
 // -------- HTTP BODY -------
 
+// NOTE: will use for fetching message
 type RequestConv struct {
 	ConvType string `json:"conv_type"` // direct or group
 	TargetId int64  `json:"target_id"` // userID or groupID depending on `ConvType`
 }
 
+// use for sending message
 type RequestMsg struct {
 	TargetType string `json:"target_type"`
 	// either `groupID` or `userID` depending on `TargetType` to be `direct` or `group`
 	TargetId int64  `json:"target_id"`
 	Message  string `json:"message"`
+}
+
+type RequestCreateGroup struct {
+	GroupName string `json:"group_name"`
+}
+
+type RequestJoinGroup struct {
+	GroupId int64 `json:"group_id"`
 }
 
 // ------- DATABASE ------

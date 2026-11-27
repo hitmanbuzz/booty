@@ -44,11 +44,19 @@ func (d *DatabaseHandler) InsertGroup(pctx context.Context, creatorID int64, gro
 
 	query := `
 		INSERT INTO conversations (type, name, creator_id)
-		VALUES ('group', $1, $1)
+		VALUES ('group', $1, $2)
+		ON CONFLICT (name) WHERE type = 'group'
+		DO NOTHING
+		RETURNING id
 	`
 
 	var groupID int64
 	err = tx.QueryRow(ctx, query, groupName, creatorID).Scan(&groupID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return -1, fmt.Errorf("group with that name already exist")
+	}
+
 	if err != nil {
 		return -1, err
 	}

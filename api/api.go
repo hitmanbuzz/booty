@@ -98,6 +98,8 @@ func (a *apiHandler) Run() error {
 	{
 		auth.GET("/ws", a.route.websocket)
 		auth.POST("/message", a.route.message)
+		auth.POST("/create-group", a.route.create_group)
+		auth.POST("/join-group", a.route.join_group)
 	}
 
 	a.logRoutes()
