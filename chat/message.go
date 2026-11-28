@@ -39,7 +39,6 @@ func (m *MessageHandler) HandleMsg(cfg *internal.Config, pctx context.Context, r
 
 	m.logger.Info("message received", "senderUserID", m.sender.Id, "senderUserName", m.sender.Name, "message", m.message.Message)
 
-	// TODO: handle message length and size
 	convID, err := m.handleTargetType(pctx)
 	if err != nil {
 		return -1, err
@@ -93,7 +92,7 @@ func (m *MessageHandler) handle_direct_msg(pctx context.Context) (int64, error) 
 		return -1, fmt.Errorf("target user does not exist: %d", m.message.TargetId)
 	}
 
-	convID, err := m.d.QueryDirectMessage(pctx, m.sender.Id, m.message.TargetId)
+	convID, err := m.d.CreateDirectMessage(pctx, m.sender.Id, m.message.TargetId)
 	if err != nil {
 		return -1, err
 	}
@@ -103,6 +102,24 @@ func (m *MessageHandler) handle_direct_msg(pctx context.Context) (int64, error) 
 
 // returns (`convID`, `error`)
 func (m *MessageHandler) handle_group_msg(pctx context.Context) (int64, error) {
-	// TODO: implement group messaging
-	return -1, nil
+	exist, err := m.d.UserExist(pctx, m.sender.Id)
+	if err != nil {
+		return -1, err
+	}
+
+	if !exist {
+		return -1, fmt.Errorf("sender user does not exist: %d", m.sender.Id)
+	}
+
+	exist, err = m.d.GroupExist(pctx, m.message.TargetId)
+	if err != nil {
+		return -1, err
+	}
+
+	if !exist {
+		return -1, fmt.Errorf("target group doesn't exist: %d", m.message.TargetId)
+	}
+
+	// NOTE: handling if user is in group is already part of `InsertMessage` database query
+	return m.message.TargetId, nil
 }

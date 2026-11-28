@@ -222,7 +222,7 @@ func (d *DatabaseHandler) GetAllConvIds(pctx context.Context, convIds chan<- int
 // will create a new dm if not exist
 //
 // `user1ID` is the one who is querying the database
-func (d *DatabaseHandler) QueryDirectMessage(pctx context.Context, user1ID, user2ID int64) (int64, error) {
+func (d *DatabaseHandler) CreateDirectMessage(pctx context.Context, user1ID, user2ID int64) (int64, error) {
 	ctx, cancel := context.WithTimeout(pctx, 10*time.Second)
 	defer cancel()
 
@@ -364,6 +364,26 @@ func (d *DatabaseHandler) UserExist(pctx context.Context, userID int64) (bool, e
 
 	var exist bool
 	err := d.pool.QueryRow(ctx, query, userID).Scan(&exist)
+	if err != nil {
+		return false, err
+	}
+
+	return exist, nil
+}
+
+func (d *DatabaseHandler) GroupExist(pctx context.Context, groupID int64) (bool, error) {
+	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
+	defer cancel()
+
+	query := `
+		SELECT EXISTS (
+			SELECT 1 FROM conversations
+			WHERE id = $1 AND type = 'group'
+		)
+	`
+
+	var exist bool
+	err := d.pool.QueryRow(ctx, query, groupID).Scan(&exist)
 	if err != nil {
 		return false, err
 	}

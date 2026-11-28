@@ -59,6 +59,15 @@ func HandleMsgInput(cfg *Config, msg RequestMsg) (bool, int, int) {
 	return true, len(msg.Message), c
 }
 
+// returns (`bool`, `len`)
+func HandleGroupInput(cfg *Config, groupName string) (bool, int) {
+	c := utf8.RuneCountInString(groupName)
+	if c > cfg.Group.MaxLen || c < cfg.Group.MinLen {
+		return false, c
+	}
+	return true, c
+}
+
 // this set the `cookie` as well the `session`
 func SetUserCookie(gctx *gin.Context, userID int64, name string, cfg *Config, logger *slog.Logger) error {
 	session := sessions.Default(gctx)

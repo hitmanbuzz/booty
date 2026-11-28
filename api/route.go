@@ -167,15 +167,16 @@ func (ar *apiRoute) create_group(gctx *gin.Context) {
 		return
 	}
 
-	// TODO: put a group name length limit on the config file instead and use it
-	if len(body.GroupName) < 3 {
-		ar.logger.Error("group name short",
-			"GroupName", body.GroupName,
-			"len", len(body.GroupName),
+	ok, l := internal.HandleGroupInput(ar.config, body.GroupName)
+	if !ok {
+		ar.logger.Error("group name length not allowed",
+			"group_name", body.GroupName,
+			"len", l,
 		)
-		// TODO: response back the allowed group name length value with the error
 		gctx.JSON(http.StatusBadRequest, gin.H{
-			"error": "group name is short",
+			"error":   "group name length not allowed",
+			"min_len": ar.config.Group.MinLen,
+			"max_len": ar.config.Group.MaxLen,
 		})
 		return
 	}

@@ -37,12 +37,18 @@ type DatabaseConfig struct {
 	IntervalEachAttempt int `yaml:"interval_each_attempt"`
 }
 
+type GroupConfig struct {
+	MinLen int `yaml:"min_len"`
+	MaxLen int `yaml:"max_len"`
+}
+
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
 	Auth     AuthConfig     `yaml:"auth"`
 	Cookie   CookieConfig   `yaml:"cookie"`
 	Message  MessageConfig  `yaml:"message"`
 	Database DatabaseConfig `yaml:"database"`
+	Group    GroupConfig    `yaml:"group"`
 }
 
 // call this function once in the main function and passed `Config` and inject to other instance as dependency
