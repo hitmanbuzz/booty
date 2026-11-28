@@ -236,6 +236,37 @@ func (ar *apiRoute) join_group(gctx *gin.Context) {
 		return
 	}
 
+	userName, userID, err := internal.GetUserFromCookie(gctx, ar.config)
+	if err != nil {
+		ar.logger.Error("error getting user data from cookie", "error", err)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid request data",
+		})
+		return
+	}
+
+	groupName, joinedAt, err := ar.d.InsertUserToGroup(gctx.Request.Context(), userID, body.GroupId)
+	if err != nil {
+		ar.logger.Error("error joining group", "userID", userID, "userName", userName, "error", err)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to join group due to internal server error",
+		})
+		return
+	}
+
+	ar.logger.Info("user joined group",
+		"userID", userID,
+		"userName", userName,
+		"groupID", body.GroupId,
+		"groupName", groupName,
+		"joinedAt", joinedAt,
+	)
+	gctx.JSON(http.StatusOK, gin.H{
+		"status":     "success",
+		"group_id":   body.GroupId,
+		"group_name": groupName,
+		"joined_at":  joinedAt,
+	})
 }
 
 // `/register` route

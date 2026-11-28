@@ -78,8 +78,8 @@ func (d *DatabaseHandler) InsertGroup(pctx context.Context, creatorID int64, gro
 	return groupID, nil
 }
 
-// returns (`error`)
-func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, groupID int64) error {
+// returns (`groupName`, `joinedAt`, `error`)
+func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, groupID int64) (string, time.Time, error) {
 	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
 	defer cancel()
 
@@ -87,14 +87,32 @@ func (d *DatabaseHandler) InsertUserToGroup(pctx context.Context, userID int64, 
 		INSERT INTO conversation_members (conversation_id, user_id, role)
 		VALUES ($1, $2, 'member')
 		ON CONFLICT (conversation_id, user_id) DO NOTHING
+		RETURNING joined_at
 	`
 
-	_, err := d.pool.Exec(ctx, query, groupID, userID)
-	if err != nil {
-		return err
+	var joinedAt time.Time
+	err := d.pool.QueryRow(ctx, query, groupID, userID).Scan(&joinedAt)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", time.Time{}, fmt.Errorf("user already in group")
 	}
 
-	return nil
+	if err != nil {
+		return "", time.Time{}, err
+	}
+
+	query = `
+		SELECT name FROM conversations
+		WHERE id = $1 AND type = 'group'
+	`
+
+	var groupName string
+	err = d.pool.QueryRow(ctx, query, groupID).Scan(&groupName)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+
+	return groupName, joinedAt.UTC(), nil
 }
 
 func (d *DatabaseHandler) GetConvIdByUser(pctx context.Context, userID int64, convIds chan<- int64) error {
