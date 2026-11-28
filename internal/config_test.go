@@ -21,6 +21,7 @@ func TestConfig(t *testing.T) {
 
       cookie:
         user_id_key: userID
+        user_name_key: username
         age: 86400
         domain: localhost
         secure: false
@@ -33,6 +34,10 @@ func TestConfig(t *testing.T) {
         health_check_attempts: 3
         interval: 30
         interval_each_attempt: 300
+
+      group:
+        min_len: 4
+        max_len: 16
     `
 
 	cfg, err := internal.LoadConfig([]byte(source))
@@ -47,14 +52,18 @@ func TestConfig(t *testing.T) {
 	assert.Equal(t, 67, cfg.Auth.MaxPassLen, "max_pass_len different")
 
 	assert.Equal(t, "userID", cfg.Cookie.UserIdKey, "cookie user_id_key different")
+	assert.Equal(t, "username", cfg.Cookie.UserNameKey, "cookie user_name_key different")
 	assert.Equal(t, 86400, cfg.Cookie.Age, "cookie age different")
 	assert.Equal(t, "localhost", cfg.Cookie.Domain, "cookie domain different")
 	assert.Equal(t, false, cfg.Cookie.Secure, "cookie secure different")
 
-	assert.Equal(t, int64(4096), cfg.Message.MaxSize, "max_size different")
-	assert.Equal(t, int64(2000), cfg.Message.MaxLen, "max_len different")
+	assert.Equal(t, int64(4096), cfg.Message.MaxSize, "message max_size different")
+	assert.Equal(t, int64(2000), cfg.Message.MaxLen, "message max_len different")
 
 	assert.Equal(t, 3, cfg.Database.HealthCheckAttempts, "health_check_attempts different")
 	assert.Equal(t, 30, cfg.Database.Interval, "interval different")
 	assert.Equal(t, 300, cfg.Database.IntervalEachAttempt, "interval_each_attempt different")
+
+	assert.Equal(t, 4, cfg.Group.MinLen, "group max_size different")
+	assert.Equal(t, 16, cfg.Group.MaxLen, "group max_len different")
 }
