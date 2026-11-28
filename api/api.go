@@ -92,6 +92,12 @@ func (a *apiHandler) Run() error {
 	a.engine.POST("/register", a.route.register)
 	a.engine.POST("/login", a.route.login)
 
+	// NOTE: implement a way in which the server send a token which indicate the user is connected
+	// to websocket (the server also store the token to verify), and use that token to allow using `POST` routes
+	//
+	// token will be refresh/renew everytime the user reconnect to websocket
+	// delete the existing user token from the server once the user disconnected to free memory
+
 	// `auth` require routes
 	auth := a.engine.Group("/")
 	auth.Use(internal.AuthMiddleware(a.cfg))
