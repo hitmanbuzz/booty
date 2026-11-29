@@ -59,3 +59,48 @@ Requirement: [Air](https://github.com/air-verse/air)
 ```
 air
 ```
+
+## API Routes
+
+### Websocket
+Need authentication by either `/register`, `/login` and use the response `cookie` on the request header `cookie`
+
+Route: `/ws`
+
+### Send Message
+Need authentication by either `/register`, `/login` and use the response `cookie` on the request header `cookie`
+
+**Route**: `/message`<br>
+**Method**: `POST`<br>
+**Body** (JSON)
+```json
+{
+    "target_type": <string> (direct or group),
+    "target_id": <int>,
+    "message": <string> (message text),
+}
+```
+
+### Create Group
+Need authentication by either `/register`, `/login` and use the response `cookie` on the request header `cookie`
+
+**Route**: `/create-group`<br>
+**Method**: `POST`<br>
+**Body** (JSON)
+```json
+{
+    "group_name": <string>
+}
+```
+
+### Fetch Messages
+Need authentication by either `/register`, `/login` and use the response `cookie` on the request header `cookie`
+
+**Route**: `/fetch-messages`<br>
+**Method**: `GET`<br>
+**Query Params**:
+```
+conv_id=<int64> (needed)
+limit=<int> (optional but will use server default limit)
+cursorID=<int64> (optional but will need in fetching old messages)
+```
