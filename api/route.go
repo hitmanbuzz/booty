@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -155,6 +156,94 @@ func (ar *apiRoute) message(gctx *gin.Context) {
 	})
 }
 
+func (ar *apiRoute) fetch_messages(gctx *gin.Context) {
+	convIDParam := gctx.Query("conv_id")
+	limitParam := gctx.DefaultQuery("limit", strconv.Itoa(ar.config.Database.MessageQueryLimit))
+	cursorIDParam := gctx.Query("cursor_id")
+
+	if convIDParam == "" {
+		ar.logger.Error("message query has empty convID")
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "param conv_id is empty",
+		})
+		return
+	}
+
+	convID, err := strconv.ParseInt(convIDParam, 10, 64)
+	if err != nil {
+		ar.logger.Error("invalid message query convID type", "convID", convIDParam)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid convID type",
+		})
+		return
+	}
+
+	if convID <= 0 {
+		ar.logger.Error("message query convID is less or equal to 0", "convID", convID)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid conv_id",
+		})
+		return
+	}
+
+	limit, err := strconv.Atoi(limitParam)
+	if err != nil {
+		ar.logger.Error("invalid message query limit type", "limit", limitParam)
+		gctx.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid limit type",
+		})
+		return
+	}
+
+	if limit <= 0 {
+		ar.logger.Warn("message query limit less or equal to 0", "limit", limit)
+		gctx.JSON(http.StatusOK, gin.H{
+			"status": "no message due to less limit",
+		})
+		return
+	} else if limit > ar.config.Database.MessageQueryLimit {
+		ar.logger.Error("message query limit exceeded allowed max limit", "limit", limit)
+		gctx.JSON(http.StatusOK, gin.H{
+			"error": "message query limit exceeded",
+		})
+		return
+	}
+
+	var cursorID *int64 = nil
+	if len(cursorIDParam) > 0 {
+		cursor_id, err := strconv.ParseInt(cursorIDParam, 10, 64)
+		if err != nil {
+			ar.logger.Error("invalid message query cursorID type", "cursorID", cursorIDParam)
+			gctx.JSON(http.StatusBadRequest, gin.H{
+				"error": "invalid cursor_id type",
+			})
+			return
+		}
+		cursorID = &cursor_id
+	}
+
+	// TODO: check if user is in the group
+	messages, err := ar.d.FetchMessages(gctx.Request.Context(), convID, limit, cursorID)
+	if err != nil {
+		ar.logger.Error("error fetching messages",
+			"convID", convID,
+			"limit", limit,
+			"cursorID", cursorID,
+			"error", err,
+		)
+		gctx.JSON(http.StatusInternalServerError, gin.H{
+			"error": "failed to get messaged due to internal server error",
+		})
+		return
+	}
+
+	if messages == nil {
+		messages = []internal.DbMessage{}
+	}
+
+	gctx.JSON(http.StatusOK, messages)
+}
+
 func (ar *apiRoute) create_group(gctx *gin.Context) {
 	var body internal.RequestCreateGroup
 
@@ -255,6 +344,7 @@ func (ar *apiRoute) join_group(gctx *gin.Context) {
 		return
 	}
 
+	// TODO: add in the redis cache
 	ar.logger.Info("user joined group",
 		"userID", userID,
 		"userName", userName,

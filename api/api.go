@@ -106,6 +106,8 @@ func (a *apiHandler) Run() error {
 		auth.POST("/message", a.route.message)
 		auth.POST("/create-group", a.route.create_group)
 		auth.POST("/join-group", a.route.join_group)
+
+		auth.GET("/fetch-messages", a.route.fetch_messages)
 	}
 
 	a.logRoutes()

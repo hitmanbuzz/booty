@@ -27,6 +27,9 @@ database:
   interval: 30 # seconds
   interval_each_attempt: 300 # milliseconds
 
+  # default (max)
+  msg_query_limit: 12
+
 group:
   min_len: 4
   max_len: 16

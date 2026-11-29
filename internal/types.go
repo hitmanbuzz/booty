@@ -42,6 +42,15 @@ type DbUser struct {
 	CreatedAt time.Time
 }
 
+// also use in json response
+type DbMessage struct {
+	Id        int64     `json:"id"`
+	ConvID    int64     `json:"conv_id"`
+	SenderId  int64     `json:"sender_id"`
+	Data      string    `json:"data"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 // ------- REDIS -------
 
 // use in redis for storing online user (hash object)

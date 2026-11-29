@@ -35,6 +35,7 @@ type DatabaseConfig struct {
 	HealthCheckAttempts int `yaml:"health_check_attempts"`
 	Interval            int `yaml:"interval"`
 	IntervalEachAttempt int `yaml:"interval_each_attempt"`
+	MessageQueryLimit   int `yaml:"msg_query_limit"`
 }
 
 type GroupConfig struct {

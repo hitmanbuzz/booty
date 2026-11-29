@@ -149,40 +149,6 @@ func (d *DatabaseHandler) GetConvIdByUser(pctx context.Context, userID int64, co
 	return nil
 }
 
-func (d *DatabaseHandler) GetUserByConvId(pctx context.Context, convID int64, userIds chan<- int64) error {
-	ctx, cancel := context.WithTimeout(pctx, 10*time.Second)
-	defer cancel()
-
-	query := `
-		SELECT user_id from conversation_members
-		WHERE conversation_id = $1
-	`
-
-	rows, err := d.pool.Query(ctx, query, convID)
-	if err != nil {
-		return err
-	}
-
-	defer rows.Close()
-	defer close(userIds)
-
-	for rows.Next() {
-		var userID int64
-		err := rows.Scan(&userID)
-		if err != nil {
-			return err
-		}
-
-		userIds <- userID
-	}
-
-	if err := rows.Err(); err != nil {
-		return err
-	}
-
-	return nil
-}
-
 // returns (`convIds` `error`)
 //
 // get all the ids from `conversation` table
@@ -329,29 +295,6 @@ func (d *DatabaseHandler) GetUserByName(pctx context.Context, name string) (inte
 	return user, err
 }
 
-// returns (`DbUser`, `error`)
-//
-// `password` is the hash version stored in the database
-func (d *DatabaseHandler) GetUserById(pctx context.Context, userID int64) (internal.DbUser, error) {
-	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
-	defer cancel()
-
-	query := `
-		SELECT * FROM users
-		WHERE id = $1
-	`
-
-	var user internal.DbUser
-	err := d.pool.QueryRow(ctx, query, userID).Scan(
-		&user.UserId,
-		&user.Name,
-		&user.Password,
-		&user.CreatedAt,
-	)
-
-	return user, err
-}
-
 func (d *DatabaseHandler) UserExist(pctx context.Context, userID int64) (bool, error) {
 	ctx, cancel := context.WithTimeout(pctx, 3*time.Second)
 	defer cancel()
@@ -438,4 +381,71 @@ func (d *DatabaseHandler) InsertMessage(pctx context.Context, convID int64, send
 	}
 
 	return messageID, createdAt, nil
+}
+
+// `cursorID` is use for getting old messages by using the last message id fetch
+//
+// fetch message from newest to oldest (descending)
+func (d *DatabaseHandler) FetchMessages(pctx context.Context, convID int64, limit int, cursorID *int64) ([]internal.DbMessage, error) {
+	if cursorID == nil {
+		d.logger.Info("fetching message without cursorID")
+	} else {
+		d.logger.Info("fetching message with cursorID")
+	}
+
+	ctx, cancel := context.WithTimeout(pctx, 5*time.Second)
+	defer cancel()
+
+	var query string
+	var args []any
+
+	if cursorID == nil {
+		query = `
+			SELECT id, conversation_id, sender_id, data, created_at
+			FROM messages
+			WHERE conversation_id = $1
+			ORDER BY id DESC
+			LIMIT $2
+		`
+		args = []any{convID, limit}
+	} else {
+		query = `
+			SELECT id, conversation_id, sender_id, data, created_at
+			FROM messages
+			WHERE conversation_id = $1 
+			  AND id < $2
+			ORDER BY id DESC
+			LIMIT $3
+		`
+		args = []any{convID, *cursorID, limit}
+	}
+
+	rows, err := d.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	var messages []internal.DbMessage
+	for rows.Next() {
+		var msg internal.DbMessage
+		err := rows.Scan(&msg.Id, &msg.ConvID, &msg.SenderId, &msg.Data, &msg.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		messages = append(messages, msg)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	d.logger.Info("message fetch from db",
+		"convID", convID,
+		"limit", limit,
+		"cursorID", cursorID,
+		"total_messages", len(messages),
+	)
+	return messages, nil
 }
